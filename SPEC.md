@@ -1,162 +1,260 @@
-# opensal Specification, version 0.7
+# opensal Specification, version 0.8 (draft)
+
+A program's surfaces upon a screen it shares with others: how it has one, how it draws, and how it
+learns what a person did there.
 
 ## 1. Scope
 
-opensal defines a surface -- a thing given pixels that gives back events --
-and its optional interfaces, as values a consumer and a provider exchange.
-It does not define how a surface is acquired.
+1.1 opensal answers one question: several programs share a screen, so how does one of them have its
+part of it. It defines **surfaces** --- windows, dialogs and what pops up beside them ---, their pictures,
+the keys and the pointer of a person while they are at them, the text a person writes there, and what
+passes from one program to another by a person's hand.
 
-## 2. Interfaces
+1.2 It refers to openhal 0.7 and defines nothing again that is defined there: the conversation of a
+provider and its user (§3.5 to §3.12), shared memory, a picture's layout (§6.5), the place of a key (§6.10).
+openhal is what a device is, and is there without a desktop; opensal is there once a second program is.
 
-2.1 A provider provides each interface whole or not at all.
+1.3 Out of scope, because a program answers for it that has nothing to do with a window: notifications,
+the tray, choosing files, starting programs, the list of windows. Out of scope as well: where a window lies
+on a screen, which no program is told or may say.
 
-2.2 `Surface` is the core interface; `Pointer`, `Keyboard`, `Mode`, `Density`,
-`Capture`, `Cursor`, `CursorImage`, `PointerLock`, `Text`, `Clipboard`,
-`ClipboardData`, `Shell`, `Displays`, `Compressed` and `Region` are optional.
+1.4 **Nothing here is any system's.** A program that speaks opensal is the same upon another system's
+desktop, upon a desktop of its own, and in memory where nobody looks.
 
-2.3 A consumer learns which interfaces it has by asking (the provided set),
-never by trying an operation.
+1.5 A clause that is marked `[SURFACE-…]` is checked by the conformance suite (§12).
 
-## 3. Boundaries
+## 2. The conversation
 
-3.1 S: chosen when built. L: bound when loaded, in the same address space.
-X: another address space or privilege level.
+2.1 A program speaks to a **provider** over one connection of openkal's that carries messages and
+handles. The variable `OPENSAL` says where the provider is: the path of a program, which is started with one end
+of the connection as its input, or `local:` and the path of a name at which one listens. [SURFACE-REACHED]
 
-3.2 Every value of this specification is X-capable: it holds no pointer into
-the provider and no call back into the consumer.
+2.2 The conversation is openhal's: the provider speaks first (`hello`, with the interface
+`opensal.surface@0.8`, or `refused`), numbers name shared memory (`memory`, `forget`), `gone` ends a surface's number, and
+`ended` ends everything. A program that ends takes its surfaces with it. Where two sides share no memory
+there is a second form (§10). [SURFACE-HELLO]
 
-## 4. Pixels
+2.3 What a provider can do is divided into **parts, each there whole or not at all**. A program learns
+which there are from `hello`, and does without the others. What it says of one that is not there is answered by nothing.
 
-4.1 32 bits per pixel, B G R A in memory (little-endian ARGB), premultiplied
-alpha, `stride` bytes per row.
+| Part | What it is |
+|---|---|
+| `surface` | always there: windows and dialogs, their pictures, the pointer and the keyboard |
+| `popup` | surfaces beside a surface (3.6) |
+| `border` | a window without the provider's border (§4) |
+| `cursor-picture` | a pointer the program drew (6.5) |
+| `lock`, `grab` | the pointer held where it is, the keys kept from the system (6.6) |
+| `touch`, `pen` | fingers and pens as such (6.7) |
+| `text` | what the system's input method makes (§7) |
+| `clipboard`, `drop`, `drag` | what passes between programs: copied, dropped here, dragged from here (§8) |
+| `accessibility` | a name kept: the meaning of a surface's content, for one who cannot see it (0.9) |
 
-4.2 A frame names the damaged rectangle it carries.
+[SURFACE-PARTS]
 
-## 5. Events
+2.4 **What a program says is untrusted**, as in openhal §3.12: numbers, sizes and places are checked, a picture
+is pixels and nothing more, and what does not fit ends the conversation with its reason. [SURFACE-UNTRUSTED]
 
-5.1 A surface gives back: resized, density changed, key (X11 keysym values
-and modifier bits), text commit, preedit, pointer motion, pointer button,
-wheel, focus, close requested, clipboard text, frame presented, shown (whether
-it can be seen at all: a consumer draws nothing while it cannot, and all of it
-again when it can), and -- while the pointer is locked -- relative pointer
-motion.
+## 3. Surfaces
 
-5.2 Frame presented is pacing: a provider that paces says it once it has
-shown what it was sent, and the consumer sends the next frame only after it.
+3.1 `open` makes a window, under a number of the program's choosing, from 1 to 2^31 - 1 and not in use, with a title and a
+size in logical pixels. One that is `of` another is a **dialog** of it: it lies above it, and
+while it is `modal` that one is told of no keys and no pointer. A connection has at most 64 surfaces. The answer is a
+`state`, or `gone` with the reason. `shut` ends one at once, and what is of it goes with it; it has no answer, and the number
+may be used again. [SURFACE-OPEN]
 
-5.3 Cursor shapes are named by their CSS names (`kCursors`: default, text,
-pointer, grab, grabbing, move, ew-resize, ns-resize, nwse-resize, nesw-resize,
-crosshair, wait, progress, not-allowed, help, none). A name a toolkit or a
-compositor says (cursor-shape-v1's, an X cursor name) is the shape drawn for
-it: `opensal::cursor_named` (`col-resize` is `ew-resize`; one with no
-counterpart is `default`).
+3.2 **A size has a number.** `state` says which size a surface has now, under a number that is another whenever
+the size or the density is. A frame says for which it was drawn, so that a picture and the window around it
+belong together while a person pulls at an edge: a provider shows no frame that was drawn for a size the surface no
+longer has, and the program draws again for the one it has. [SURFACE-SIZE]
 
-5.3.1 Who draws the pointer: a consumer that wants `Cursor` draws no pointer
-into its frames; it names the shape (`'c'`) or, with `CursorImage`, sends one
-(`'C'`: an image of at most 256 by 256 pixels and its hotspot), and the
-provider draws it where the pointer is, with its own system's pointer, so a
-moving pointer costs no frame. A consumer that does not want `Cursor` draws
-its own. Exactly one pointer is ever shown.
+3.3 The density is in 120ths of a device pixel for a logical one, so it may be a fraction, and it changes when a
+window goes to another screen. `state` gives a size twice: `width` and `height` in logical pixels, to the nearest, and `wide` and
+`high` in device pixels, which are what a frame has. Sizes and places in every other message are logical. [SURFACE-DENSITY]
 
-5.3.1.1 A consumer with `Cursor` may say how a pointer the provider draws is
-shown while someone shakes it to find it (`'p'`: off, bigger, or bigger and
-filled with a colour, up to 2 to 4 times its size). The provider tells a
-shake from a move (its direction turned back several times within a short
-time, fast and far), grows the pointer while it lasts and shrinks it back
-after; a provider never told uses its default (bigger and coloured, up to 4
-times). It does not grow while a button is held, the pointer is locked or it
-is hidden.
+3.4 `state` says as well how a surface is: 1 typed to, 2 seen, 4 maximised, 8 all of the screen, 16 put away, 32 the pointer
+held, 64 the keys held, 128 the border is the provider's; and how often its screen shows a picture, in thousandths a second,
+or 0. A surface nobody can see is given no `shown`, and needs none. [SURFACE-STATE]
 
-5.3.2 `PointerLock`: the consumer asks (`'l'` 1) for the pointer to be held;
-the provider hides it, keeps it in place, gives relative motion instead of
-pointer motion, and releases it on its own chord or when the consumer asks
-(`'l'` 0) or focus leaves.
+3.5 `title`, `icon`, `limits` (the least and the most size, 0 for none) and `resize` say how the program would
+have a window. `become` asks for one state: 0 as it was placed, 1 maximised, 2 all of the screen, 3 put away, 4 before the
+others; 2 and 4 with a person's act (§5). They are requests: `state` says what came of them. [SURFACE-BECOME]
 
-5.4 `Shell`: the provider is the shell of a consumer that has none of its
-own. The consumer tells it its applications (an id and a name) and its
-windows (an id, the application's id, the title, focused and minimized),
-each list whole, whenever it changes; the provider gives back launch (an
-application by its id, started by the consumer as it declares) and activate
-(a window to bring forward).
+3.6 `pop` makes a surface **beside** another: a menu, a list, a tip. It says of which rectangle of that one it
+belongs, at which side, and how large it is; the provider puts it there, at the opposite side where there is no
+room, and moves it along until it is all on the screen. It takes nothing (a tip), the pointer (a list
+beneath a field that is typed in), or the pointer and the keys (a menu). It is made only of a surface that is typed to or
+pointed at, and ends with that one, by `gone` too when a person presses elsewhere than on what popped up. One of a menu may pop from
+the menu. [SURFACE-POPUP]
 
-5.5 `Displays`: a consumer may be shown by several providers at once, each
-a display numbered from 1 in the order it came; the first is the primary. It
-tells each what it is (`'d'`): the primary, whose size is the consumer's, a
-mirror of another display, with that display's size (`<n> mirror <of> <w>
-<h>`), or an extending display (`<n> extend <x> <y>`). A mirror shows the same
-frames, sizes itself to them and keeps their shape, and says no size of its
-own; its input is the consumer's as the primary's is. An extending display is
-an output of the consumer's own at the display's size and density, its
-top-left at `x`, `y` on the consumer's screen (logical pixels): it is sent
-that output's frames only, and its input is at that output (its coordinates
-its own). When the primary goes, the next display that is not extending is
-told it is the primary. A provider without `Displays` is only ever a primary.
+3.7 A person who closes a window has not closed it. `asked` says so, and the program `shut`s it, or says that it
+will `stay`. One that says neither for five seconds is not answering: the provider lets the person end the program.
+[SURFACE-CLOSE]
 
-## 6. The wire
+3.8 **Frames.** A picture lies in shared memory: rows of pixels of four bytes, blue, green, red and opacity, colours
+multiplied by it. `frame` says where, for which size, and which rectangles are other than in the frame before, all of it
+where none is named. `shown` says that a person can see it, and when; until then the program draws no other frame of that surface, and
+until a **later** one is shown the memory is not the program's to write. A frame that 3.2 keeps from being shown is answered by `shown`
+with the time 0. [SURFACE-FRAME]
 
-6.1 One byte stream; each message is a kind (1 byte), a length (4 bytes, big
-endian) and a payload.
+## 4. The border
 
-6.2 Payloads are text -- space-separated numbers or UTF-8 -- except a frame's
-pixels.
+4.1 A window's border --- its title, its edges, its buttons --- is the provider's, unless the program says
+otherwise in `open` and the part `border` is there. `state` says whose it is. [SURFACE-BORDER]
 
-6.3 A side skips a message kind it does not know. Lengths are bounded; a
-frame is bounded by its rectangle.
+4.2 Who draws the border itself says what is where: `areas` names rectangles that move the window,
+change its size at an edge, put it away, maximise it or close it, by the numbers of openhal §6.7. What a person does there is
+the provider's to do, as with a border of its own, and the program is told nothing of it. `menu` shows the system's menu of the
+window. So nothing is asked for while a person moves a window, however far away the program is.
 
-6.4 The consumer opens with hello (the interfaces it wants); the provider
-answers with hello (the interfaces it provides, its size, its density, and
-whether it paces).
+## 5. A person's act
 
-6.5 A version adds interfaces and messages; it changes none. 0.2 added
-`Shell`; 0.3 added `CursorImage` (`'C'`), `PointerLock` (`'l'`, relative
-motion) and the cursor names from grabbing on; 0.4 added shown and
-`Displays` (`'d'`); 0.5 added how a shaken pointer is shown (`'p'`); 0.6 added
-`Compressed` (`'z'`); 0.7 carries the wire on a bus (§6.7), lets a display
-ask to be the primary or to extend the consumer, and adds `Region` (§6.8) and
-`ClipboardData` (§6.9).
+5.1 What a person presses has a number, its **act**: a key, a button, a finger, a pen, when it goes down and when it is let go. It
+is told only to the surface it was meant for, and is never 0. [SURFACE-ACT]
 
-6.6 `Compressed`: a provider across a narrow channel (a machine's serial port)
-takes `'z'` frames -- the header of an `'f'` frame, then its rows as one LZ4
-block (the block format: no frame header, no checksum), which decompresses to
-exactly `stride` times the rectangle's height bytes. A consumer sends `'z'`
-where it is shorter than the `'f'` it stands for, `'f'` otherwise; a provider
-that did not say `Compressed` gets only `'f'`. A block that does not
-decompress to its size is malformed and skipped.
+5.2 It counts for five seconds, and as long as what was pressed is held, for that program alone. What follows
+needs one that counts, and is otherwise not done:
 
-6.7 **On a bus (0.7).** A display is an openbus stream endpoint (openhal 0.3
-§6.2); the stream carries this wire unchanged, the consumer opening it.
-Several displays of one consumer are several streams. A provider that comes
-to show the consumer at its own size -- a window come to a desktop that ran on
-a virtual display -- ends its hello with `primary`: the consumer makes it its
-primary (it takes its size and density) and says to the one before it that it
-is a mirror (`'d'`). When the primary goes, the next one is the primary and
-the consumer takes its size again. One that ends its hello with `extend`
-(optionally followed by a name, which the consumer remembers it by when it
-comes again) is an extending display (§5.5). A display nobody looks at (a mirror kept
-for capture) says `Shown false` and is sent nothing until it says `Shown true`.
+| What | Message |
+|---|---|
+| have what the clipboard holds | `ask` |
+| put something there | `offer` |
+| come before the others, take all of the screen | `become` |
+| hold the pointer, or the keys | `hold` |
+| begin to drag | `drag`, while it is held |
+| the system's menu | `menu` |
 
-6.8 **Region (0.7).** Where both sides map one shared region -- a machine's
-ivshmem BAR (the guest maps its PCI resource, the host the file behind it), a
-bus region -- a provider that says `Region` takes `'r'` frames: the rectangle
-and its stride as an `'f'` frame's header, then the offset in the region where
-its rows are. The consumer writes the rows there before it sends the message
-and, paced, writes there again only after the frame was shown; nothing of the
-pixels crosses the channel. A rectangle that would not fit is sent as `'f'`.
+So a program behind the others takes nobody's place, and reads nothing that was copied in another; and a person who pastes
+is not asked whether they mean it. [SURFACE-SHOWN-ACT]
 
-6.9 **ClipboardData (0.7).** Clipboard content that is not text -- an image
-(`image/png`; another image format is converted to PNG on the side it comes
-from) -- crosses as `'B'` in either direction: its type, a newline, then its
-bytes, at most 64 MiB. A side sends it only to one that said `ClipboardData`,
-and under the same rule as text: the provider when the content is new and it
-has the input focus, the consumer when its selection changes. Content with a
-text form and an image (a browser's copied image) crosses as the image.
-Files cross by content as type `application/vnd.opensal.files` -- for each,
-`<size> <name>\n` and its bytes (its own name, no directory); the receiving
-side writes them where its pasted files go (`~/Downloads/Clipboard/`) and
-offers their new paths as `text/uri-list`.
+5.3 A provider may be told that its program is **confined**. The border is then its own, with the name of where the
+program runs in it, which the program cannot take away; one that takes all of the screen is named there for some
+seconds; and the clipboard is given for an act that pastes and for no other (8.4). [SURFACE-CONFINED]
 
-## 7. Conformance
+## 6. The pointer, keys, touches and pens
 
-An implementation conforms when every value it sends round-trips through
-`opensal.wire`'s encoder and decoder unchanged and it answers hello with the
-interfaces it provides whole.
+6.1 Keys go to the surface that is typed to, and to no other. When it is no longer, what was held is let go by a
+message of its own. [SURFACE-KEYS]
+
+6.2 A key says three things: `code`, its place, by openhal's number; `symbol`, what is there on the person's keyboard with
+Shift and AltGr as they are, as an X11 keysym, or 0; and the modifiers in effect: 1 Shift, 2 Ctrl, 4 Alt, 8 Super (Command, the
+Windows key), 16 AltGr, 32 Caps, 64 Num. A key that is held comes again as `repeated`, with no act. **What a
+person writes is not here** but in §7: no character is made of a key by a program that has the part `text`.
+
+6.3 A place is in 256ths of a logical pixel from the surface's top left, in two's complement. `pointer` says that it comes, moves, presses,
+lets go or leaves; while a button is held it stays with the surface it was pressed on. A button is named by openhal's number. `wheel` is in
+120ths of a notch, to the right and down. [SURFACE-POINTER]
+
+6.4 A pointer comes to the topmost surface at its place that takes it (3.1, 3.6).
+
+6.5 The pointer is drawn by the provider: moving it needs no frame. `cursor` says which: one of CSS's names --- `default`, `text`,
+`pointer`, `grab`, `grabbing`, `move`, `ew-resize`, `ns-resize`, `nwse-resize`, `nesw-resize`, `crosshair`, `wait`, `progress`,
+`not-allowed`, `help`, `none` --- or a picture and its hot spot, at most 256 on a side. Another name is the nearest of these.
+
+6.6 `hold` keeps the pointer where it is: it is not drawn, and `moved` tells how far it would have gone. Or it keeps the keys from the
+system, whose own combinations come to the program. `state` says whether it is so. A provider keeps a combination of its own by which a
+person always lets go. [SURFACE-HOLD]
+
+6.7 `touch` and `pen` tell of each finger by its number and of a pen with its pressure (0 to 65535), its tilt in
+degrees, and what of it is down: 1 the tip, 2 and 4 its buttons, 8 that it is the other end. A finger that `leaves` was not meant, and undoes what it began. Where
+these parts are not there, a finger and a pen are the pointer.
+
+## 7. Text
+
+7.1 `typing` says that text is wanted, where on the surface it stands, and what it is for: 0 text, 1 a secret, 2 a number, 3
+an address, 4 many lines. `text` gives what was typed; or what is being composed, with the part of it that is chosen, in bytes,
+which stands until the next `text`. Nothing is composed where nothing is wanted. What is a secret is
+neither learned nor shown while it is composed. [SURFACE-TEXT]
+
+7.2 A text longer than a message comes in several.
+
+## 8. What passes between programs
+
+8.1 The clipboard and a drag are one thing: one side says of which types it has something, the other asks for
+one of them, and only then is it given. A type is one of MIME's. An offer has a number of its side's
+choosing, and holds until the next of its place; one of no types says that there is nothing any more. [SURFACE-TRANSFER]
+
+8.2 **Files are given as files.** What is offered as `text/uri-list` is answered by `files`: the last part of each name, and a handle upon it,
+only to be read. A program that sees nothing of a person's directories has these files and not what lies beside them.
+Everything else is answered by `give`, with a file that has no name and holds it, or with none. [SURFACE-FILES]
+
+8.3 A surface that is typed to is told what the clipboard holds, by its types, and again when that changes. To have it a program
+shows an act (5.2), and to `offer` something itself as well. It is asked for what it offered whenever somebody pastes it.
+
+8.4 A provider whose program is confined gives what the clipboard holds for an act that pastes: Ctrl or Super with V, or Shift
+with Insert. A program that pastes otherwise, by a menu of its own, is given it where the person says yes to the provider.
+[SURFACE-PASTE]
+
+8.5 Something that a person drags over a surface is told by `offer` with its place (6.3), again as it moves, and at the end with `dropped`,
+or with no types where it went away. Before it is dropped nothing of it is given. [SURFACE-DROP]
+
+8.6 `drag` begins one, with a picture that goes along; `dragged` says where it ended: taken, or not.
+
+## 9. How the person has it
+
+9.1 `looks` says whether the person has their system light or dark, wants less motion, and which colour they chose for what
+stands out, each where it is known, and again when it changes. What is not known is for the program to decide. [SURFACE-LOOKS]
+
+## 10. Over a stream
+
+10.1 Where two sides share no memory and pass no handles --- over a network, or through a machine's channel --- the same messages go over a
+stream of bytes. Each is preceded by its length in 32 bits. `memory`, `forget` and `files` are not said there, and
+`text/uri-list` is not offered.
+
+10.2 What a message would have in memory or in a file follows it, preceded by the length of what follows in 32 bits: the rows of a
+picture without gaps, of a frame those of each changed rectangle in turn; or what is given. Where that is shorter
+than what it stands for it is one block of LZ4; it is never longer. At most 2^28 bytes belong to a message.
+
+## 11. The messages
+
+Written as openhal's (§3.11), whose messages 1 to 7 are said here as well; numbers from 256 to 319 are opensal's. *P* is from the
+provider, *U* from the program. Every number of a rectangle is its left, top, width and height.
+
+| No. | Message | From | Fields |
+|---|---|---|---|
+| 256 | open | U | surface u32, of u32 (0: none), modal u8, bordered u8, title string, name string (the program's, by which a desktop knows its windows), width u32, height u32 |
+| 257 | pop | U | surface u32, of u32, rectangle u32 u32 u32 u32 (left and top two's complement), side u32 (0 below, 1 above, 2 right, 3 left), takes u32 (0 nothing, 1 the pointer, 2 the keys as well), width u32, height u32 |
+| 258 | shut | U | surface u32 |
+| 259 | state | P | surface u32, size u32, width u32, height u32, wide u32, high u32, density u32, flags u32 (3.4), refresh u32 |
+| 260 | frame | U | surface u32, number u64, size u32, memory u32, offset u64, stride u32, width u32, height u32, changed list of u32, four a rectangle |
+| 261 | shown | P | surface u32, number u64, when u64 |
+| 262 | title | U | surface u32, title string |
+| 263 | icon | U | surface u32, memory u32 (0: none), offset u64, side u32 |
+| 264 | limits | U | surface u32, least width, height u32 u32, most width, height u32 u32 |
+| 265 | resize | U | surface u32, width u32, height u32 |
+| 266 | become | U | surface u32, as u32 (3.5), act u64 |
+| 267 | asked | P | surface u32 |
+| 268 | stay | U | surface u32 |
+| 269 | areas | U | surface u32, areas list of u32, five each: what, then a rectangle |
+| 270 | menu | U | surface u32, x u32, y u32, act u64 |
+| 271 | cursor | U | surface u32, name string, memory u32 (0: none), offset u64, width u32, height u32, hot x u32, hot y u32 |
+| 272 | hold | U | surface u32, pointer u8, keys u8, act u64 |
+| 273 | key | P | surface u32, act u64, when u64, press u32 (0 up, 1 down, 2 repeated), code u32, symbol u32, modifiers u32 |
+| 274 | pointer | P | surface u32, act u64, when u64, does u32 (0 comes, 1 moves, 2 presses, 3 lets go, 4 leaves), x u32, y u32, button u32, modifiers u32 |
+| 275 | wheel | P | surface u32, when u64, x u32, y u32, right u32, down u32, modifiers u32 |
+| 276 | moved | P | surface u32, when u64, right u32, down u32 |
+| 277 | touch | P | surface u32, act u64, when u64, does u32 (as the pointer), finger u32, x u32, y u32, pressure u32 |
+| 278 | pen | P | surface u32, act u64, when u64, does u32, x u32, y u32, pressure u32, tilt x u32, tilt y u32 (two's complement), flags u32 (6.7) |
+| 279 | typing | U | surface u32, wanted u8, rectangle u32 u32 u32 u32, purpose u32 (7.1) |
+| 280 | text | P | surface u32, typed u8, text string, begin u32, end u32 |
+| 281 | offer | P, U | place u32 (0 clipboard, 1 over a surface), number u64, surface u32, x u32, y u32, dropped u8, act u64, types list of strings |
+| 282 | ask | P, U | number u64, type string, act u64 |
+| 283 | give (+ file, where there is one) | P, U | number u64, type string, there u8, bytes u64 |
+| 284 | files (+ one handle each) | P | number u64, names list of strings, more u8 |
+| 285 | drag | U | number u64, surface u32, act u64, types list of strings, memory u32 (0: none), offset u64, width u32, height u32, hot x u32, hot y u32 |
+| 286 | dragged | P | number u64, taken u8 |
+| 287 | looks | P | dark u32, still u32 (each: 0 not known, 1 no, 2 yes), accent u32 (opaque ARGB, or 0) |
+
+## 12. Conformance
+
+12.1 An implementation of a provider conforms when the suite in `tests/cts` holds: its harness speaks as a program does, and
+does what a person would. The parts that are not stated are not asked about.
+
+12.2 A program conforms when it says nothing of a part that is not there, draws one frame at a time, and leaves a picture's memory
+alone until a later one was shown.
+
+## 13. What changed
+
+| Version | What |
+|---|---|
+| 0.8 | written anew, and not to be used with 0.7: several surfaces of a program, openhal's conversation in the place of a stream of bytes, sizes with numbers, a person's act shown for what matters, popups, the program's own border, touches and pens, the clipboard and dragging as one thing, files as files. Which displays a desktop has, and the list of its programs and windows, are taken out (1.3) |
+| up to 0.7 | one surface, a whole desktop's, over a stream of bytes |

@@ -1,14 +1,26 @@
-# opensal: a surface -- something that is given pixels and gives back events --
-# its optional interfaces, and opensal.wire, which carries them across an
-# address space. A
-# specification with more than one implementer: a window that shows a
-# surface (the Luban OS window), a desktop that draws one (xdesk), a bridge
-# that makes any wlroots compositor one (opensal-wlr). It depends on nothing
-# but the standard library, so anything may use it.
+# opensal -- a program's surfaces upon a screen it shares: windows, focus, keys and text, cursors, the clipboard, drag and drop. The
+# specification is SPEC.md; this package declares it in C++ modules. A picture, a shared memory and the place of a key are
+# openhal's, and nothing here is any system's; implementations are packages of their own, and hold themselves to tests/cts.
+[workspace]
+members = []
+
 [package]
-namespace = "opensal"
-name      = "opensal"
-version   = "0.7.0"
+namespace   = "openlifa"
+name        = "opensal"
+version     = "0.8.0"
+description = "opensal: a program's surfaces upon a screen it shares -- the specification and its C++ modules"
+license     = "Apache-2.0"
+authors     = ["OpenLifa"]
+repo        = "https://github.com/openlifa/opensal"
 
 [targets.opensal]
 kind = "lib"
+
+[dependencies]
+openlifa.openhal = { git = "https://github.com/openlifa/openhal.git", rev = "1ef574dda4ed4587c9c56a3338cdec6a02206b8b" }
+
+[test]
+discover = ["tests/*.cpp"]
+
+[dev-dependencies]
+boost-ext.ut = "2.3.1"

@@ -36,6 +36,25 @@ private:
     std::map<std::pair<std::uint32_t, std::uint32_t>, char32_t> printed_;    // by place and level; none: the first of all layouts
 };
 
+// A keyboard in use: its layout, and which modifiers are in effect.
+class Keyboard {
+public:
+    void hear(const openhal::input::Layout& layout) { layout_.hear(layout); }
+    // A key goes down (1), comes again (2) or up (0): what is there now, and with which modifiers.
+    struct Struck { std::uint32_t symbol { 0 }, modifiers { 0 }; };
+    Struck strikes(std::uint32_t code, std::int32_t value);
+    std::uint32_t modifiers() const;
+
+private:
+    Layout                  layout_;
+    std::set<std::uint32_t> held_;
+    std::uint32_t           toggled_ { 0 };
+};
+
+// The character a key writes where no input method does it, or 0: what is printed there, unless the key is a command.
+char32_t written(std::uint32_t symbol, std::uint32_t modifiers);
+std::string utf8(char32_t character);
+
 // The key that types a keysym in the United States, for one who presses keys by what they are.
 struct Stroke {
     std::uint32_t code { 0 };
@@ -173,6 +192,32 @@ std::uint32_t Layout::modifier(std::uint32_t code) const {
         case 69:            return mod::num;
         default:            return 0;
     }
+}
+
+std::uint32_t Keyboard::modifiers() const {
+    std::uint32_t all = toggled_;
+    for (const auto code : held_) all |= layout_.modifier(code);
+    return all;
+}
+
+Keyboard::Struck Keyboard::strikes(std::uint32_t code, std::int32_t value) {
+    const auto m = layout_.modifier(code);
+    if (m == mod::caps || m == mod::num) toggled_ ^= value == 1 ? m : 0;
+    else if (m) value ? void(held_.insert(code)) : void(held_.erase(code));
+    const auto in_effect = modifiers();
+    return {layout_.symbol(code, in_effect), in_effect};
+}
+
+char32_t written(std::uint32_t symbol, std::uint32_t modifiers) { return modifiers & (mod::ctrl | mod::alt | mod::super) ? 0 : character_of(symbol); }
+
+std::string utf8(char32_t c) {
+    std::string out;
+    const auto put = [&](std::uint32_t v) { out.push_back(static_cast<char>(v)); };
+    if (c < 0x80) put(c);
+    else if (c < 0x800) put(0xc0 | c >> 6), put(0x80 | (c & 0x3f));
+    else if (c < 0x10000) put(0xe0 | c >> 12), put(0x80 | (c >> 6 & 0x3f)), put(0x80 | (c & 0x3f));
+    else put(0xf0 | c >> 18), put(0x80 | (c >> 12 & 0x3f)), put(0x80 | (c >> 6 & 0x3f)), put(0x80 | (c & 0x3f));
+    return out;
 }
 
 std::optional<Stroke> stroke_of(std::uint32_t symbol) {

@@ -56,7 +56,7 @@ is pixels and nothing more, and what does not fit ends the conversation with its
 
 ## 3. Surfaces
 
-3.1 `open` makes a window, under a number of the program's choosing, from 1 to 2^31 - 1 and not in use, with a title and a
+3.1 `open` makes a window, under a number of the program's choosing, from 1 to 2^30 - 1 and not in use, with a title and a
 size in logical pixels. One that is `of` another is a **dialog** of it: it lies above it, and
 while it is `modal` that one is told of no keys and no pointer. A connection has at most 64 surfaces. The answer is a
 `state`, or `gone` with the reason. `shut` ends one at once, and what is of it goes with it; it has no answer, and the number

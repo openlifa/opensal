@@ -21,7 +21,7 @@ inline constexpr std::array all{surface, popup, border, picture, lock, grab, tou
 }
 
 inline constexpr std::size_t   kMostSurfaces = 64;                            // of one program (§3.1)
-inline constexpr std::uint32_t kMostNumber = 0x7fff'ffff;                     // of a surface
+inline constexpr std::uint32_t kMostNumber = 0x3fff'ffff;                     // of a surface
 inline constexpr auto          kActLasts = std::chrono::seconds{5};             // how long a person's act counts (§5.2)
 inline constexpr auto          kAnswerWithin = std::chrono::seconds{5};         // to a person who closes a window (§3.7)
 

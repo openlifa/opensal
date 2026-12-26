@@ -2,7 +2,7 @@
 # specification is SPEC.md; this package declares it in C++ modules. A picture, a shared memory and the place of a key are
 # openhal's, and nothing here is any system's; implementations are packages of their own, and hold themselves to tests/cts.
 [workspace]
-members = []
+members = ["tests/cts"]
 
 [package]
 namespace   = "openlifa"

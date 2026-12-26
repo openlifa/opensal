@@ -1,0 +1,459 @@
+// opensal.conformance.surface: what a provider of surfaces is held to, clause by clause of ../../SPEC.md.
+//
+// The harness stands for a program, and for the person at its surfaces: it carries the messages, and does what the person would.
+// Each check is a conversation of its own.
+export module opensal.conformance.surface;
+
+import std;
+export import openhal.conformance;
+export import openhal.conformance.provider;
+export import opensal.surface;
+import opensal.keys;
+
+export namespace opensal::conformance {
+
+using openhal::conformance::Report;
+namespace surface = opensal::surface;
+
+// What a person sees of a surface: device pixels, 0xOORRGGBB, row by row.
+struct Sight {
+    std::uint32_t              width { 0 }, height { 0 };
+    std::vector<std::uint32_t> pixels;
+};
+
+template <class H>
+concept Harness = openhal::conformance::ProviderHarness<H, surface::Message> && requires(H& h, std::uint32_t s, std::uint32_t n, double at, bool down, const std::string& words) {
+    // What the files hold that came with the last message, in their order.
+    { h.contents() } -> std::same_as<std::vector<std::string>>;
+    // `give`, with a file that holds this.
+    h.gives(std::uint64_t{}, words, words);
+    // The person: a key by its place, the pointer in logical pixels, a button by its code; false for what this one cannot do.
+    { h.types(s, n, down) } -> std::same_as<bool>;
+    { h.points(s, at, at) } -> std::same_as<bool>;
+    { h.presses(s, n, down) } -> std::same_as<bool>;
+    { h.turns(s, 120) } -> std::same_as<bool>;    // a wheel, in 120ths of a notch, down
+    { h.writes(s, words, down) } -> std::same_as<bool>;    // by an input method; `down`: it is typed, and not composed
+    { h.resizes(s, n, n) } -> std::same_as<bool>;          // device pixels
+    { h.closes(s) } -> std::same_as<bool>;
+    { h.looks_at(s) } -> std::same_as<bool>;               // it is typed to; 0: something else is
+    { h.copies(words, words) } -> std::same_as<bool>;      // in another program: a type, and what it holds
+    { h.pastes(words) } -> std::same_as<std::optional<std::string>>;    // in another program: what the clipboard holds as this type, once it has it
+    { h.drops(s, at, at, words, words) } -> std::same_as<bool>;         // a file: its name, and what it holds
+    { h.sees(s) } -> std::same_as<std::optional<Sight>>;
+};
+
+namespace detail {
+
+constexpr std::uint32_t kRed = 0xffff0000, kGreen = 0xff00ff00, kBlue = 0xff0000ff;
+
+template <Harness H>
+struct Talk {
+    H&                             h;
+    Report&                        r;
+    std::map<std::uint32_t, surface::State> states {};
+    std::uint32_t                  memories { 0 };
+
+    bool hold(bool holds, std::string_view what) { return r.hold(holds, what); }
+    bool does(std::string_view part) const { return std::ranges::contains(parts, part); }
+    std::vector<std::string> parts {};
+
+    // The next message of a kind that is so; what comes before it is passed over, and what it says of a surface's state is kept.
+    template <class M> std::optional<M> until(auto is) {
+        while (auto m = h.receive()) {
+            if (const auto* s = std::get_if<surface::State>(&*m)) states[s->surface] = *s;
+            if (std::holds_alternative<openhal::provider::Ended>(*m) && !std::same_as<M, openhal::provider::Ended>) return std::nullopt;
+            if (auto* of = std::get_if<M>(&*m); of && is(*of)) return std::move(*of);
+        }
+        return std::nullopt;
+    }
+    // One that is already so, or becomes it.
+    std::optional<surface::State> state(std::uint32_t number, auto is) {
+        if (const auto s = states.find(number); s != states.end() && is(s->second)) return s->second;
+        return until<surface::State>([&](const surface::State& s) { return s.surface == number && is(s); });
+    }
+    bool flags(std::uint32_t number, std::uint32_t with, std::uint32_t without = 0) {
+        return state(number, [&](const surface::State& s) { return (s.flags & with) == with && (s.flags & without) == 0; }).has_value();
+    }
+    std::optional<std::string> gone(std::uint32_t number) {
+        const auto g = until<openhal::provider::Gone>([&](const auto& m) { return m.number == number; });
+        return g ? std::optional(g->reason) : std::nullopt;
+    }
+
+    struct Canvas { std::uint32_t memory { 0 }, width { 0 }, height { 0 }; std::span<std::byte> bytes; };
+    Canvas canvas(std::uint32_t width, std::uint32_t height, std::uint32_t colour) {
+        const auto bytes = (std::uint64_t{width} * height * 4 + 65535) / 65536 * 65536;
+        Canvas c{++memories, width, height, h.memory(bytes)};
+        if (c.bytes.size() != bytes) return {};
+        h.send(openhal::provider::Memory{c.memory, bytes});
+        fill(c, {0, 0, static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)}, colour);
+        return c;
+    }
+    static void fill(const Canvas& c, const Rect& in, std::uint32_t colour) {
+        for (auto y = in.y; y < in.y + in.height; ++y)
+            for (auto x = in.x; x < in.x + in.width; ++x) std::memcpy(c.bytes.data() + (std::size_t{c.width} * static_cast<std::size_t>(y) + static_cast<std::size_t>(x)) * 4, &colour, 4);
+    }
+    std::uint64_t frame(std::uint32_t number, const Canvas& c, std::vector<std::uint32_t> changed = {}) {
+        h.send(surface::Frame{number, ++frames, states[number].size, c.memory, 0, c.width * 4, c.width, c.height, std::move(changed)});
+        return frames;
+    }
+    std::uint64_t frames { 0 };
+    // Drawn whole in a colour, and seen: whether it is, when a person can look at all.
+    std::optional<std::uint64_t> drawn(std::uint32_t number, const Canvas& c, std::vector<std::uint32_t> changed = {}) {
+        const auto n = frame(number, c, std::move(changed));
+        const auto s = until<surface::Shown>([&](const surface::Shown& m) { return m.surface == number && m.number == n; });
+        return s ? std::optional(s->when) : std::nullopt;
+    }
+    bool looks(std::uint32_t number, std::uint32_t x, std::uint32_t y, std::uint32_t colour) {
+        const auto seen = h.sees(number);
+        return !seen || (x < seen->width && y < seen->height && (seen->pixels[std::size_t{y} * seen->width + x] & 0xffffff) == (colour & 0xffffff));
+    }
+
+    // A window that is typed to, and the size it has.
+    std::optional<surface::State> window(std::uint32_t number, surface::Open open = {}) {
+        open.surface = number;
+        if (open.title.empty()) open.title = std::format("window {}", number);
+        if (open.width == 0) open.width = 320, open.height = 200;
+        states.erase(number);    // what was said of another of this number
+        h.send(open);
+        const auto s = state(number, [](const surface::State& m) { return (m.flags & is::seen) != 0; });
+        // Where nobody is before it, a system may type to none.
+        return s && (!h.looks_at(number) || flags(number, is::typed_to)) ? std::optional(states[number]) : std::nullopt;
+    }
+    // A press and its end, whatever it leads to.
+    void press(std::uint32_t number, double x, double y) { h.points(number, x, y), h.presses(number, button::left, true), h.presses(number, button::left, false); }
+    // A click upon a surface: the act of its press, or 0.
+    std::uint64_t click(std::uint32_t number, double x = 10, double y = 10) {
+        if (!h.points(number, x, y) || !h.presses(number, button::left, true)) return 0;
+        const auto down = until<surface::Pointer>([&](const surface::Pointer& p) { return p.surface == number && p.does == surface::Does::presses; });
+        h.presses(number, button::left, false);
+        return down ? down->act : 0;
+    }
+    // Keys that are pressed one after another and let go; the act of the last press, or 0.
+    std::uint64_t strikes(std::uint32_t number, std::vector<std::uint32_t> codes) {
+        std::uint64_t act = 0;
+        for (const auto code : codes) {
+            if (!h.types(number, code, true)) return 0;
+            const auto k = until<surface::Key>([&](const surface::Key& m) { return m.code == code && m.press == surface::Press::down; });
+            act = k ? k->act : 0;
+        }
+        for (const auto code : codes | std::views::reverse) h.types(number, code, false);
+        return act;
+    }
+    // The clipboard as the program has it, asked for with an act.
+    std::optional<std::string> pasted(std::uint64_t number, std::string type, std::uint64_t act) {
+        h.send(surface::Ask{number, type, act});
+        const auto g = until<surface::Give>([&](const surface::Give& m) { return m.number == number && m.type == type; });
+        if (!g || !g->there) return std::nullopt;
+        const auto held = h.contents();
+        return held.size() == 1 ? std::optional(held.front().substr(0, static_cast<std::size_t>(g->bytes))) : std::nullopt;
+    }
+};
+
+template <Harness H>
+std::optional<Talk<H>> meets(H& h, Report& r) {
+    const auto hello = openhal::conformance::meets<surface::Message>(h, r, kInterface);
+    if (!hello || !r.hold(std::ranges::contains(hello->parts, part::surface), "2.3 [SURFACE-PARTS] every provider has the part `surface`")) return std::nullopt;
+    r.hold(std::ranges::all_of(hello->parts, [](const std::string& p) { return std::ranges::contains(part::all, p); }), "2.3 [SURFACE-PARTS] and states none that opensal does not name");
+    Talk<H> t{h, r};
+    t.parts = hello->parts;
+    return t;
+}
+
+inline constexpr std::string_view kText = "text/plain;charset=utf-8";
+
+}  // namespace detail
+
+// Windows, dialogs, their sizes, their frames, and how they end.
+template <Harness H>
+Report check_windows(H& h) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met) return r;
+    auto& t = *met;
+
+    const auto first = t.window(1);
+    if (!t.hold(first.has_value(), "3.1 [SURFACE-OPEN] a window comes, and can be seen and typed to")) return r;
+    t.hold(first->size != 0 && first->wide != 0 && first->high != 0 && first->density >= 60 && first->density <= 1200, "3.3 [SURFACE-DENSITY] it says its size in both pixels, and its density");
+    t.hold(first->width == logical_of(first->wide, first->density) && first->height == logical_of(first->high, first->density), "3.3 [SURFACE-DENSITY] the two sizes are one");
+    t.hold((first->flags & is::bordered) != 0, "4.1 [SURFACE-BORDER] the border is the provider's, unless the program says otherwise");
+
+    auto red = t.canvas(first->wide, first->high, kRed);
+    const auto when = t.drawn(1, red);
+    t.hold(when && *when != 0, "3.8 [SURFACE-FRAME] a frame is shown, and it is said when");
+    t.hold(t.looks(1, first->wide / 2, first->high / 2, kRed), "3.8 [SURFACE-FRAME] and a person sees it");
+    auto green = t.canvas(first->wide, first->high, kGreen);
+    const auto part = t.drawn(1, green, {0, 0, 16, 16});
+    t.hold(part && *part >= *when && t.looks(1, 4, 4, kGreen) && t.looks(1, 40, 40, kRed), "3.8 [SURFACE-FRAME] of a frame that names what changed, that is taken");
+
+    // A person makes it larger.
+    if (h.resizes(1, first->wide + 80, first->high + 40)) {
+        const auto next = t.state(1, [&](const State& s) { return s.wide == first->wide + 80 && s.high == first->high + 40; });
+        if (t.hold(next && next->size != first->size, "3.2 [SURFACE-SIZE] another size has another number")) {
+            h.send(Frame{1, 1000, first->size, red.memory, 0, red.width * 4, red.width, red.height, {}});
+            const auto old = t.template until<Shown>([](const Shown& s) { return s.number == 1000; });
+            t.hold(old && old->when == 0, "3.8 [SURFACE-FRAME] a frame that was drawn for a size before is answered, and not shown");
+            t.hold(t.looks(1, 4, 4, kGreen), "3.2 [SURFACE-SIZE] and what was seen is seen still");
+            const auto blue = t.canvas(next->wide, next->high, kBlue);
+            const auto seen = t.drawn(1, blue);
+            t.hold(seen && *seen != 0 && t.looks(1, next->wide - 2, next->high - 2, kBlue), "3.2 [SURFACE-SIZE] and one for the size it has is");
+        }
+    }
+
+    // A dialog of it.
+    const auto dialog = t.window(2, {.of = 1, .title = "a dialog", .width = 160, .height = 90});
+    t.hold(dialog.has_value(), "3.1 [SURFACE-OPEN] a dialog of a window comes");
+    h.send(Title{2, "another title"});
+    h.send(Limits{2, 100, 50, 400, 300});
+    h.send(Shut{2});
+    t.hold(t.window(2).has_value(), "3.1 [SURFACE-OPEN] one that was shut is gone at once, and its number is another's");
+
+    // A person closes it.
+    if (h.closes(2)) {
+        t.hold(t.template until<Asked>([](const Asked& a) { return a.surface == 2; }).has_value(), "3.7 [SURFACE-CLOSE] a person who closes a window asks");
+        h.send(Stay{2});
+        h.closes(2);
+        t.hold(t.template until<Asked>([](const Asked& a) { return a.surface == 2; }).has_value(), "3.7 [SURFACE-CLOSE] and asks again of one that stays");
+    }
+    h.send(Open{.surface = 3, .of = 2, .title = "of the second", .width = 50, .height = 50});
+    t.state(3, [](const State&) { return true; });
+    h.send(Shut{2});
+    t.hold(t.gone(3).has_value(), "3.1 [SURFACE-OPEN] what is of one that is shut goes with it");
+    h.send(Open{.surface = 4, .of = 9, .title = "of none", .width = 50, .height = 50});
+    const auto why = t.gone(4);
+    t.hold(why && !why->empty(), "3.1 [SURFACE-OPEN] a dialog of what is not there is refused, with the reason");
+
+    // No more than so many.
+    for (std::uint32_t n = 100; n < 100 + kMostSurfaces; ++n) h.send(Open{.surface = n, .title = "one of many", .width = 40, .height = 40});
+    t.hold(t.gone(100 + kMostSurfaces - 1).has_value(), "3.1 [SURFACE-OPEN] a connection has at most 64 surfaces");
+    return r;
+}
+
+// Keys, the pointer, text.
+template <Harness H>
+Report check_input(H& h) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met) return r;
+    auto& t = *met;
+    const auto one = t.window(1), two = t.window(2);
+    if (!t.hold(one && two, "3.1 [SURFACE-OPEN] two windows come")) return r;
+    h.looks_at(1);
+    t.hold(t.flags(1, is::typed_to) && t.flags(2, 0, is::typed_to), "3.4 [SURFACE-STATE] one of them is typed to");
+
+    // Shift and A, of which Shift is held while another window comes to be typed to.
+    if (h.types(1, 42, true)) {
+        h.types(1, 30, true);
+        const auto shift = t.template until<Key>([](const Key& k) { return k.code == 42; });
+        const auto a = t.template until<Key>([](const Key& k) { return k.code == 30; });
+        t.hold(shift && shift->symbol == keys::sym::shift && shift->act != 0, "6.2 [SURFACE-KEYS] a key says its place and what is there, and is an act");
+        t.hold(a && a->surface == 1 && a->press == Press::down && a->symbol == 'A' && (a->modifiers & mod::shift) != 0 && a->act > shift->act,
+               "6.2 [SURFACE-KEYS] and what is there with Shift");
+        h.types(1, 30, false);
+        const auto up = t.template until<Key>([](const Key& k) { return k.code == 30; });
+        t.hold(up && up->press == Press::up && up->act > a->act, "5.1 [SURFACE-ACT] letting go is an act of its own");
+        h.looks_at(2);
+        const auto let = t.template until<Key>([](const Key& k) { return k.code == 42; });
+        t.hold(let && let->surface == 1 && let->press == Press::up, "6.1 [SURFACE-KEYS] what was held is let go when another surface is typed to");
+        h.types(2, 48, true), h.types(2, 48, false);
+        const auto b = t.template until<Key>([](const Key& k) { return k.code == 48; });
+        t.hold(b && b->surface == 2 && b->symbol == 'b', "6.1 [SURFACE-KEYS] keys go to the surface that is typed to");
+    }
+    if (h.points(1, 50, 40)) {
+        const auto comes = t.template until<Pointer>([](const Pointer&) { return true; });
+        t.hold(comes && comes->surface == 1 && comes->does == Does::comes && std::abs(logical(comes->x) - 50) < 1 && std::abs(logical(comes->y) - 40) < 1,
+               "6.3 [SURFACE-POINTER] a pointer comes to a surface, and it is said where");
+        h.points(1, 60, 45);
+        const auto moves = t.template until<Pointer>([](const Pointer&) { return true; });
+        t.hold(moves && moves->does == Does::moves && std::abs(logical(moves->x) - 60) < 1, "6.3 [SURFACE-POINTER] and moves there");
+        h.presses(1, button::left, true), h.presses(1, button::left, false);
+        const auto down = t.template until<Pointer>([](const Pointer&) { return true; });
+        const auto up = t.template until<Pointer>([](const Pointer&) { return true; });
+        t.hold(down && down->does == Does::presses && down->button == button::left && down->act != 0, "5.1 [SURFACE-ACT] a press is an act");
+        t.hold(up && up->does == Does::lets_go && up->act > down->act, "5.1 [SURFACE-ACT] and so is letting go");
+        if (h.turns(1, 240)) {
+            const auto wheel = t.template until<Wheel>([](const Wheel&) { return true; });
+            t.hold(wheel && static_cast<std::int32_t>(wheel->down) == 240 && wheel->right == 0, "6.3 [SURFACE-POINTER] a wheel turns in 120ths of a notch, down");
+        }
+        h.points(2, 5, 5);
+        const auto leaves = t.template until<Pointer>([](const Pointer&) { return true; });
+        const auto there = t.template until<Pointer>([](const Pointer&) { return true; });
+        t.hold(leaves && leaves->surface == 1 && leaves->does == Does::leaves && there && there->surface == 2 && there->does == Does::comes,
+               "6.3 [SURFACE-POINTER] it leaves one, and then comes to the other");
+    }
+    if (t.does(part::text)) {
+        h.looks_at(1), t.flags(1, is::typed_to);
+        h.writes(1, "nobody asked", true);
+        h.send(Typing{.surface = 1, .wanted = true, .x = 10, .y = 10, .width = 1, .height = 16});
+        h.send(Resize{1, 330, 210});    // which is answered, so that what was said before has been heard
+        t.state(1, [](const State& s) { return s.width == 330; });
+        if (h.writes(1, "ni", false)) {
+            h.writes(1, "\xe4\xbd\xa0", true);
+            const auto composed = t.template until<Text>([](const Text&) { return true; });
+            const auto typed = t.template until<Text>([](const Text&) { return true; });
+            t.hold(composed && !composed->typed && composed->text == "ni", "7.1 [SURFACE-TEXT] text is composed where it is wanted, and only there");
+            t.hold(typed && typed->typed && typed->text == "\xe4\xbd\xa0" && typed->surface == 1, "7.1 [SURFACE-TEXT] and typed");
+        }
+    }
+    return r;
+}
+
+// What needs a person's act. It takes some seconds, as an act has to be too old. `confined`: the provider was told that the program is (5.3).
+template <Harness H>
+Report check_acts(H& h, bool confined = false) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met) return r;
+    auto& t = *met;
+    if (confined) t.hold(!t.does(part::border), "5.3 [SURFACE-CONFINED] a confined program draws no border");
+    const auto one = t.window(1, {.bordered = !confined});
+    if (!t.hold(one && (one->flags & is::bordered), "4.1 [SURFACE-BORDER] the border is the provider's")) return r;
+    const auto whole = [&](std::uint64_t act) {
+        h.send(Become{1, As::whole_screen, act});
+        h.send(Title{1, "still here"});
+    };
+    // Said without an act, or with one nobody made, and then with one: only the last one is done.
+    whole(0), whole(987654);
+    const auto click = t.click(1);
+    t.hold(click != 0 && (t.states[1].flags & is::whole_screen) == 0, "5.2 [SURFACE-SHOWN-ACT] without a person's act no window takes all of the screen");
+    whole(click);
+    t.hold(t.flags(1, is::whole_screen), "5.2 [SURFACE-SHOWN-ACT] and with one it does");
+    h.send(Become{1, As::placed, 0});
+    t.hold(t.flags(1, 0, is::whole_screen), "3.5 [SURFACE-BECOME] and goes back when it asks to");
+    h.send(Become{1, As::maximised, 0});
+    t.hold(t.flags(1, is::maximised), "3.5 [SURFACE-BECOME] what takes nobody's place needs none");
+    h.send(Become{1, As::placed, 0});
+
+    if (t.does(part::lock)) {
+        h.send(Hold{1, true, false, 0});
+        const auto act = t.click(1);
+        t.hold(!(t.states[1].flags & is::pointer_held), "5.2 [SURFACE-SHOWN-ACT] the pointer is not held without an act");
+        h.send(Hold{1, true, false, act});
+        t.hold(t.flags(1, is::pointer_held), "6.6 [SURFACE-HOLD] and is with one");
+        // The provider's own combination: Ctrl, Alt and Escape in this suite's harnesses, or whatever else theirs is.
+        h.looks_at(0);
+        t.hold(t.flags(1, 0, is::pointer_held | is::typed_to), "6.6 [SURFACE-HOLD] nothing is held for one that is not typed to");
+        h.looks_at(1), t.flags(1, is::typed_to);
+    }
+
+    if (t.does(part::clipboard) && h.copies(std::string(kText), "from another program")) {
+        const auto offer = t.template until<Offer>([](const Offer& o) { return o.place == Place::clipboard && !o.types.empty(); });
+        if (t.hold(offer && std::ranges::contains(offer->types, kText), "8.3 [SURFACE-TRANSFER] one that is typed to is told what the clipboard holds")) {
+            const std::string type{kText};
+            t.hold(!t.pasted(offer->number, type, 0) && !t.pasted(offer->number, type, 987654), "5.2 [SURFACE-SHOWN-ACT] the clipboard is given for no act that nobody made");
+            t.hold(!t.pasted(offer->number, "image/png", t.strikes(1, {29, 47})), "8.1 [SURFACE-TRANSFER] a type that is not offered is not given");
+            t.hold(t.pasted(offer->number, type, t.strikes(1, {29, 47})) == "from another program", "8.4 [SURFACE-PASTE] and for Ctrl and V it is");
+            if (!confined) t.hold(t.pasted(offer->number, type, t.click(1)) == "from another program", "5.2 [SURFACE-SHOWN-ACT] and for a click of a program that is not confined");
+            else {
+                // A click opens no clipboard to it: it is given nothing until the person says yes to the provider, or presses elsewhere.
+                h.send(Ask{offer->number, type, t.click(1)});
+                t.state(1, [&](const State& s) { return (s.flags & is::seen) != 0; });
+                t.press(1, 200, 150);
+                const auto given = t.template until<Give>([](const Give&) { return true; });
+                t.hold(given && !given->there, "8.4 [SURFACE-PASTE] a click does not open the clipboard to a confined program");
+            }
+            const auto old = t.click(1);
+            std::this_thread::sleep_for(kActLasts + std::chrono::milliseconds{300});
+            t.hold(!t.pasted(offer->number, type, old), "5.2 [SURFACE-SHOWN-ACT] an act counts for five seconds, and no longer");
+        }
+        // The other way.
+        const std::string ours = "application/x-opensal-check";
+        h.send(Offer{.number = 7, .act = 0, .types = {ours}});
+        h.send(Offer{.number = 8, .act = t.click(1), .types = {ours}});
+        auto pasted = std::async(std::launch::async, [&] { return h.pastes(ours); });
+        const auto ask = t.template until<Ask>([](const Ask&) { return true; });
+        t.hold(ask && ask->number == 8 && ask->type == ours, "8.1 [SURFACE-TRANSFER] what a program offers with an act is asked for when somebody pastes it");
+        if (ask) h.gives(ask->number, ask->type, "from this one");
+        t.hold(pasted.get() == "from this one", "8.1 [SURFACE-TRANSFER] and is what they have");
+    }
+    if (t.does(part::drop) && h.drops(1, 30, 20, "a letter.txt", "what it holds")) {
+        const auto over = t.template until<Offer>([](const Offer& o) { return o.place == Place::over && o.dropped; });
+        if (t.hold(over && over->surface == 1 && std::abs(logical(over->x) - 30) < 1 && std::ranges::contains(over->types, kFiles), "8.5 [SURFACE-DROP] what is dropped is offered, with its place")) {
+            h.send(Ask{over->number, std::string(kFiles), 0});
+            const auto files = t.template until<Files>([](const Files&) { return true; });
+            const auto held = h.contents();
+            t.hold(files && files->names == std::vector<std::string>{"a letter.txt"} && !files->more, "8.2 [SURFACE-FILES] a file is given by the last part of its name");
+            t.hold(held.size() == 1 && held.front() == "what it holds", "8.2 [SURFACE-FILES] and as a file that can be read");
+        }
+    }
+    return r;
+}
+
+// Menus, lists and tips.
+template <Harness H>
+Report check_popups(H& h) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met) return r;
+    auto& t = *met;
+    if (!t.does(part::popup)) return r;
+    if (!t.hold(t.window(1).has_value(), "3.1 [SURFACE-OPEN] a window comes")) return r;
+    t.click(1);
+    const auto pop = [&](std::uint32_t number, std::uint32_t of, Takes takes) {
+        h.send(Pop{.surface = number, .of = of, .x = 20, .y = 20, .wide = 60, .high = 16, .side = Side::below, .takes = takes, .width = 90, .height = 120});
+        return t.state(number, [](const State& s) { return (s.flags & is::seen) != 0; });
+    };
+    const auto menu = pop(2, 1, Takes::keys);
+    if (!t.hold(menu.has_value(), "3.6 [SURFACE-POPUP] a menu pops up beside a window that a person is at")) return r;
+    t.hold(!(menu->flags & is::bordered), "3.6 [SURFACE-POPUP] without a border");
+    t.hold(t.drawn(2, t.canvas(menu->wide, menu->high, kGreen)).has_value() && t.looks(2, menu->wide / 2, menu->high / 2, kGreen), "3.8 [SURFACE-FRAME] and is drawn as any other");
+    if (t.flags(2, is::typed_to) && h.types(2, 108, true)) {
+        const auto key = t.template until<Key>([](const Key&) { return true; });
+        t.hold(key && key->surface == 2 && key->symbol == keys::sym::down, "3.6 [SURFACE-POPUP] a menu has the keys");
+        h.types(2, 108, false);
+    }
+    t.hold(pop(3, 2, Takes::keys).has_value(), "3.6 [SURFACE-POPUP] a menu pops up from a menu");
+    t.press(1, 300, 190);
+    const auto sub = t.gone(3), top = t.gone(2);
+    t.hold(sub && top && !top->empty(), "3.6 [SURFACE-POPUP] a person who presses elsewhere ends them");
+    t.hold(pop(4, 1, Takes::nothing).has_value(), "3.6 [SURFACE-POPUP] a tip pops up");
+    h.send(Shut{4});
+    if (h.looks_at(0)) {
+        t.flags(1, 0, is::typed_to);
+        h.points(1, 1, 1);
+        // Nobody types to it, and somebody still points at it.
+        t.template until<Pointer>([](const Pointer& p) { return (p.does == Does::comes || p.does == Does::moves) && std::abs(logical(p.x) - 1) < 1; });
+        t.hold(pop(5, 1, Takes::nothing).has_value(), "3.6 [SURFACE-POPUP] also of one that is pointed at");
+    }
+    h.send(Pop{.surface = 6, .of = 77, .width = 10, .height = 10});
+    const auto why = t.gone(6);
+    t.hold(why && !why->empty(), "3.6 [SURFACE-POPUP] and of nothing else");
+    return r;
+}
+
+// What does not fit: each in a conversation of its own, which `begin` begins.
+template <class Begin>
+Report check_untrusted(Begin begin) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    const std::vector<std::pair<std::string_view, std::vector<Message>>> wrong{
+        {"a surface of the number 0", {Open{.surface = 0, .width = 10, .height = 10}}},
+        {"a surface of a number too large", {Open{.surface = kMostNumber + 1, .width = 10, .height = 10}}},
+        {"two surfaces of one number", {Open{.surface = 1, .width = 10, .height = 10}, Open{.surface = 1, .width = 10, .height = 10}}},
+        {"a surface of no size", {Open{.surface = 1, .width = 0, .height = 10}}},
+        {"a picture in no memory", {Open{.surface = 1, .width = 10, .height = 10}, Frame{1, 1, 1, 5, 0, 40, 10, 10, {}}}},
+        {"rectangles that are not whole", {Open{.surface = 1, .width = 10, .height = 10}, Frame{1, 1, 1, 1, 0, 40, 10, 10, {1, 2, 3}}}},
+        {"a picture beyond its memory", {Open{.surface = 1, .width = 10, .height = 10}, Frame{1, 1, 1, 1, 1u << 30, 40, 10, 10, {}}}},
+        {"what a provider says", {State{.surface = 1}}},
+        {"a memory that was never given", {openhal::provider::Forget{9}}},
+        {"areas that are not whole", {Open{.surface = 1, .bordered = false, .width = 10, .height = 10}, Areas{1, {1, 2}}}}};
+    for (const auto& [what, messages] : wrong) {
+        auto h = begin();
+        auto met = meets(*h, r);
+        if (!met) return r;
+        met->canvas(10, 10, kRed);    // memory 1
+        for (const auto& m : messages) h->send(m);
+        openhal::conformance::ends<Message>(*h, r, std::format("2.4 [SURFACE-UNTRUSTED] {} ends the conversation, with its reason", what));
+    }
+    return r;
+}
+
+}  // namespace opensal::conformance

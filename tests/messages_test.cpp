@@ -129,6 +129,12 @@ int main() {
         de.hear({"de", false, {key(26, 0, U'ü'), key(26, 1, U'Ü'), key(18, 2, U'€')}});
         expect(de.name() == "de" && de.symbol(21, 0) == 'z' && de.symbol(26, mod::caps) == 0xdcu && de.symbol(18, mod::altgr) == 0x010020acu && de.symbol(16, mod::altgr) == '@');
         expect(de.modifier(100) == mod::altgr && de.symbol(57, 0) == ' ' && de.symbol(44, 0) == 0);
+        keys::Keyboard keyboard;
+        expect(keyboard.strikes(42, 1).modifiers == mod::shift && keyboard.strikes(30, 1).symbol == 'A' && keyboard.strikes(30, 0).symbol == 'A' && keyboard.strikes(42, 0).modifiers == 0);
+        keyboard.strikes(58, 1), keyboard.strikes(58, 0);
+        expect(keyboard.modifiers() == mod::caps && keyboard.strikes(30, 2).symbol == 'A');
+        expect(keys::written('a', mod::shift) == U'a' && keys::written('a', mod::ctrl) == 0 && keys::written(keys::sym::enter, 0) == 0);
+        expect(keys::utf8(U'a') == "a" && keys::utf8(U'é') == "é" && keys::utf8(U'中') == "中" && keys::utf8(U'\U0001F600') == "😀");
         for (const char32_t c : {U'a', U'~', U'ü', U'中', U'\U0001F600'}) expect(keys::character_of(keys::symbol_of(c)) == c);
     };
 

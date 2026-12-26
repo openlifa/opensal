@@ -44,4 +44,6 @@ const auto bytes = encode(Open{.surface = 1, .title = "A window", .name = "examp
 mcpp test --workspace
 ```
 
+## License
+
 The code is [Apache-2.0](LICENSE), the specification's text [CC BY-SA 4.0](LICENSE-SPEC).

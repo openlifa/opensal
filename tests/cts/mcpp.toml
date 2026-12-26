@@ -1,0 +1,21 @@
+# opensal's conformance suite: what an implementation that shows programs' surfaces is held to, clause by clause of ../../SPEC.md. An
+# implementation depends on it for its tests, and gives each check a harness of its own.
+[package]
+namespace   = "openlifa"
+name        = "opensal-conformance"
+version     = "0.8.0"
+description = "The checks an implementation of opensal runs against itself"
+license     = "Apache-2.0"
+authors     = ["OpenLifa"]
+repo        = "https://github.com/openlifa/opensal"
+
+[targets.opensal-conformance]
+kind = "lib"
+
+[dependencies]
+openlifa.opensal             = { path = "../.." }
+openlifa.openhal             = { git = "https://github.com/openlifa/openhal.git", rev = "e669531208edc7b393b167c2f84e92fdc8a6183d" }
+openlifa.openhal-conformance = { git = "https://github.com/openlifa/openhal.git", rev = "e669531208edc7b393b167c2f84e92fdc8a6183d" }
+
+[build]
+sources = ["src/*.cppm"]

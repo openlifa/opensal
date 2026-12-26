@@ -124,7 +124,10 @@ struct Talk {
     // A click upon a surface: the act of its press, or 0.
     std::uint64_t click(std::uint32_t number, double x = 10, double y = 10) {
         if (!h.points(number, x, y) || !h.presses(number, button::left, true)) return 0;
-        const auto down = until<surface::Pointer>([&](const surface::Pointer& p) { return p.surface == number && p.does == surface::Does::presses; });
+        // At this place: another may have been pressed before, which nobody asked about.
+        const auto down = until<surface::Pointer>([&](const surface::Pointer& p) {
+            return p.surface == number && p.does == surface::Does::presses && std::abs(logical(p.x) - x) < 1.5 && std::abs(logical(p.y) - y) < 1.5;
+        });
         h.presses(number, button::left, false);
         return down ? down->act : 0;
     }
@@ -186,6 +189,11 @@ Report check_windows(H& h) {
     auto green = t.canvas(first->wide, first->high, kGreen);
     const auto part = t.drawn(1, green, {0, 0, 16, 16});
     t.hold(part && *part >= *when && t.looks(1, 4, 4, kGreen) && t.looks(1, 40, 40, kRed), "3.8 [SURFACE-FRAME] of a frame that names what changed, that is taken");
+
+    // What a card draws says nothing of opacity, or whatever was there.
+    const auto clear = t.canvas(first->wide, first->high, kBlue & 0xffffff);
+    t.hold(t.drawn(1, clear) && t.looks(1, 40, 40, kBlue), "3.8 [SURFACE-FRAME] within the provider's border a picture is opaque");
+    t.hold(t.drawn(1, green).has_value(), "3.8 [SURFACE-FRAME] and the next is shown as well");
 
     // A person makes it larger.
     if (h.resizes(1, first->wide + 80, first->high + 40)) {
@@ -352,9 +360,12 @@ Report check_acts(H& h, bool confined = false) {
             else {
                 // A click opens no clipboard to it: it is given nothing until the person says yes to the provider, or presses elsewhere.
                 h.send(Ask{offer->number, type, t.click(1)});
-                t.state(1, [&](const State& s) { return (s.flags & is::seen) != 0; });
-                t.press(1, 200, 150);
+                // The question may not have been put yet when the first of these comes.
+                std::jthread presses{[&](std::stop_token ends) {
+                    while (!ends.stop_requested()) t.press(1, 200, 150), std::this_thread::sleep_for(std::chrono::milliseconds{250});
+                }};
                 const auto given = t.template until<Give>([](const Give&) { return true; });
+                presses.request_stop(), presses.join();
                 t.hold(given && !given->there, "8.4 [SURFACE-PASTE] a click does not open the clipboard to a confined program");
             }
             const auto old = t.click(1);

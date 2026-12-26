@@ -94,7 +94,8 @@ will `stay`. One that says neither for five seconds is not answering: the provid
 multiplied by it. `frame` says where, for which size, and which rectangles are other than in the frame before, all of it
 where none is named. `shown` says that a person can see it, and when; until then the program draws no other frame of that surface, and
 until a **later** one is shown the memory is not the program's to write. A frame that 3.2 keeps from being shown is answered by `shown`
-with the time 0. [SURFACE-FRAME]
+with the time 0. The opacity counts in what popped up and where the border is the program's (§4); a picture within the
+provider's border is opaque, whatever it says. [SURFACE-FRAME]
 
 ## 4. The border
 

@@ -78,7 +78,7 @@ int main() {
             stream::Reader reader;
             std::size_t    at = 0, whole = 0;
             while (at < all.size()) {
-                const auto n = std::min(all.size() - at, 1 + random() % most);
+                const auto n = std::min<std::size_t>(all.size() - at, 1 + random() % most);
                 reader.feed(std::span(all).subspan(at, n));
                 at += n;
                 while (true) {

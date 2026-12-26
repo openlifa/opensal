@@ -221,6 +221,9 @@ Report check_windows(H& h) {
     if (h.closes(2)) {
         t.hold(t.template until<Asked>([](const Asked& a) { return a.surface == 2; }).has_value(), "3.7 [SURFACE-CLOSE] a person who closes a window asks");
         h.send(Stay{2});
+        // A person who is as fast as this suite is may close it before that is heard, which is the same question still.
+        h.send(Open{.surface = 5, .of = 9, .title = "of none", .width = 50, .height = 50});
+        t.gone(5);
         h.closes(2);
         t.hold(t.template until<Asked>([](const Asked& a) { return a.surface == 2; }).has_value(), "3.7 [SURFACE-CLOSE] and asks again of one that stays");
     }

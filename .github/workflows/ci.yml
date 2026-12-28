@@ -65,5 +65,8 @@ jobs:
           mcpp toolchain install "${spec%@*}" "${spec#*@}"
           mcpp toolchain default "$spec"
 
+      # The conformance suite has no test here that would build it: implementations do.
       - name: Test
-        run: mcpp test --workspace
+        run: |
+          mcpp build --workspace
+          mcpp test --workspace

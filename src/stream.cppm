@@ -48,7 +48,7 @@ namespace wire = openhal::wire;
 std::expected<std::uint64_t, std::string> content_of(const surface::Message& message) {
     const auto picture = [](std::uint32_t memory, std::uint64_t width, std::uint64_t height) { return memory ? width * height * 4 : 0; };
     const auto bytes = std::visit([&]<class M>(const M& m) -> std::optional<std::uint64_t> {
-        if constexpr (std::same_as<M, provider::Memory> || std::same_as<M, provider::Forget> || std::same_as<M, surface::Files>) return std::nullopt;
+        if constexpr (std::same_as<M, provider::Memory> || std::same_as<M, provider::Forget> || std::same_as<M, surface::Files> || std::same_as<M, surface::Reader>) return std::nullopt;
         else if constexpr (std::same_as<M, surface::Frame>) {
             if (m.width > 16384 || m.height > 16384 || m.changed.size() % 4 != 0) return std::nullopt;
             if (m.changed.empty()) return std::uint64_t{m.width} * m.height * 4;

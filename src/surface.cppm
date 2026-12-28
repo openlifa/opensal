@@ -1,4 +1,4 @@
-// opensal.surface: what a program and a provider say to each other of the program's surfaces (SPEC.md §3 to §9, the numbers §11).
+// opensal.surface: what a program and a provider say to each other of the program's surfaces (SPEC.md §3 to §9 and §13, the numbers §11).
 //
 // The conversation is openhal's (openhal §3.5 to §3.12), and so are its first words, shared memory and its end. Pictures are not
 // among these messages: they lie in memory both sides map.
@@ -276,8 +276,28 @@ struct Looks {                                         // provider → program
     static void members(auto& m, auto&& f) { f(m.dark, m.still, m.accent); }
 };
 
+// ── the program's subject (§13) ─────────────────────────────────────
+
+struct Speaks {
+    static constexpr std::uint32_t kNumber = 288;
+    std::string   protocol;                            // "openmui.tree@0.1"; empty: none any more
+    std::uint32_t surface { 0 };                       // whose picture is of `node`; 0: the program as a whole
+    std::string   node;
+    static void members(auto& m, auto&& f) { f(m.protocol, m.surface, m.node); }
+};
+// The most a reader may do: openas's effects.
+enum class May : std::uint8_t { read, reversible, irreversible, external };
+struct Reader {                                        // provider → program; + the program's end of the connection
+    static constexpr std::uint32_t kNumber = 289;
+    std::uint64_t number { 0 };
+    std::string   protocol, who;                       // `who` as openas writes an actor
+    May           most { May::read };
+    std::size_t handles() const { return 1; }
+    static void members(auto& m, auto&& f) { f(m.number, m.protocol, m.who, m.most); }
+};
+
 using Own = std::variant<Open, Pop, Shut, State, Frame, Shown, Title, Icon, Limits, Resize, Become, Asked, Stay, Areas, Menu, Cursor, Hold, Key, Pointer, Wheel,
-                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks>;
+                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader>;
 using Message = wire::Join<provider::Common, Own>;
 
 std::vector<std::byte> encode(const Message& message);
@@ -298,6 +318,7 @@ template <> struct openhal::wire::Range<opensal::surface::Does> : opensal::surfa
 template <> struct openhal::wire::Range<opensal::surface::Purpose> : opensal::surface::From0<opensal::surface::Purpose, opensal::surface::Purpose::lines> {};
 template <> struct openhal::wire::Range<opensal::surface::Place> : opensal::surface::From0<opensal::surface::Place, opensal::surface::Place::over> {};
 template <> struct openhal::wire::Range<opensal::surface::Known> : opensal::surface::From0<opensal::surface::Known, opensal::surface::Known::yes> {};
+template <> struct openhal::wire::Range<opensal::surface::May> : opensal::surface::From0<opensal::surface::May, opensal::surface::May::external> {};
 
 namespace opensal::surface {
 

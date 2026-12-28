@@ -14,8 +14,8 @@ kind = "lib"
 
 [dependencies]
 openlifa.opensal             = { path = "../.." }
-openlifa.openhal             = { git = "https://github.com/openlifa/openhal.git", rev = "e669531208edc7b393b167c2f84e92fdc8a6183d" }
-openlifa.openhal-conformance = { git = "https://github.com/openlifa/openhal.git", rev = "e669531208edc7b393b167c2f84e92fdc8a6183d" }
+openlifa.openhal             = "0.7.0"
+openlifa.openhal-conformance = "0.7.0"
 
 [build]
 sources = ["src/*.cppm"]

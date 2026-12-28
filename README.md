@@ -13,7 +13,7 @@ own, and in memory where nobody looks. The specification, and its C++ modules.
 
 ```toml
 [dependencies]
-openlifa.opensal = { git = "https://github.com/openlifa/opensal.git", rev = "<commit>" }   # until it is indexed
+openlifa.opensal = "0.8.0"
 ```
 
 ```cpp

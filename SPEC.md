@@ -1,4 +1,4 @@
-# opensal Specification, version 0.8 (draft)
+# opensal Specification, version 0.8.1 (draft)
 
 A program's surfaces upon a screen it shares with others: how it has one, how it draws, and how it
 learns what a person did there.
@@ -47,7 +47,7 @@ which there are from `hello`, and does without the others. What it says of one t
 | `touch`, `pen` | fingers and pens as such (6.7) |
 | `text` | what the system's input method makes (§7) |
 | `clipboard`, `drop`, `drag` | what passes between programs: copied, dropped here, dragged from here (§8) |
-| `accessibility` | a name kept: the meaning of a surface's content, for one who cannot see it (0.9) |
+| `subject` | whoever may read what the program means, and not how it looks, is brought to it (§13) |
 
 [SURFACE-PARTS]
 
@@ -198,7 +198,7 @@ stands out, each where it is known, and again when it changes. What is not known
 ## 10. Over a stream
 
 10.1 Where two sides share no memory and pass no handles --- over a network, or through a machine's channel --- the same messages go over a
-stream of bytes. Each is preceded by its length in 32 bits. `memory`, `forget` and `files` are not said there, and
+stream of bytes. Each is preceded by its length in 32 bits. `memory`, `forget`, `files` and `reader` are not said there, and
 `text/uri-list` is not offered.
 
 10.2 What a message would have in memory or in a file follows it, preceded by the length of what follows in 32 bits: the rows of a
@@ -244,6 +244,8 @@ provider, *U* from the program. Every number of a rectangle is its left, top, wi
 | 285 | drag | U | number u64, surface u32, act u64, types list of strings, memory u32 (0: none), offset u64, width u32, height u32, hot x u32, hot y u32 |
 | 286 | dragged | P | number u64, taken u8 |
 | 287 | looks | P | dark u32, still u32 (each: 0 not known, 1 no, 2 yes), accent u32 (opaque ARGB, or 0) |
+| 288 | speaks | U | protocol string (empty: it speaks none any more), surface u32 (0: the program as a whole), node string |
+| 289 | reader (+ a connection) | P | number u64, protocol string, who string, most u32 (13.3) |
 
 ## 12. Conformance
 
@@ -253,9 +255,33 @@ does what a person would. The parts that are not stated are not asked about.
 12.2 A program conforms when it says nothing of a part that is not there, draws one frame at a time, and leaves a picture's memory
 alone until a later one was shown.
 
-## 13. What changed
+## 13. The program's subject
+
+13.1 Beside its picture a program has a **subject**: what is there, what each thing means, and what can be done with it. Who cannot see the
+picture needs it, and so does an agent. opensal says nothing of its content: it brings the two together, and they speak a protocol
+of another specification's, such as `openmui.tree@0.1`.
+
+13.2 `speaks` says that the program has a subject and by which protocol, and of which node of it a surface is the picture. It is said once
+for each, and again where that is another; it promises nothing to do. A program that is read by nobody does nothing for this
+part. [SURFACE-SUBJECT]
+
+13.3 `reader` gives the program one end of a new connection of openkal's that carries messages; at the other is one who reads. The provider says
+who that is, as openas writes an actor, and the most they may do, by openas's effects: 0 read, 1 what can be taken back, 2 what cannot,
+3 what reaches beyond the program. A reader does not say either itself, and the program lets them do no more. What passes on
+the connection is the protocol's, and nobody else's: no provider reads it. [SURFACE-SUBJECT]
+
+13.4 Who may read is the provider's to decide, before it says `reader`. The right ends with the connection, which either side may end, and
+the provider ends it when the right is taken back. A provider brings nobody to a program that said nothing (13.2). [SURFACE-SUBJECT]
+
+13.5 A subject names the frame (3.8) its state was drawn in, where its protocol has a place for that, so that one who points at a picture and one
+who reads mean the same moment.
+
+13.6 Where no handles pass (10.1) this part is not there.
+
+## 14. What changed
 
 | Version | What |
 |---|---|
+| 0.8.1 | the part `subject` (§13), in the place of the name `accessibility`, which was kept and never said. What a program of 0.8 says and hears is the same |
 | 0.8 | written anew, and not to be used with 0.7: several surfaces of a program, openhal's conversation in the place of a stream of bytes, sizes with numbers, a person's act shown for what matters, popups, the program's own border, touches and pens, the clipboard and dragging as one thing, files as files. Which displays a desktop has, and the list of its programs and windows, are taken out (1.3) |
 | up to 0.7 | one surface, a whole desktop's, over a stream of bytes |

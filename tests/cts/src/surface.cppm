@@ -442,6 +442,42 @@ Report check_popups(H& h) {
     return r;
 }
 
+// Somebody who reads the program's subject (§13): the harness has them ask, and hears for them.
+template <class H>
+concept Read = requires(H& h, const std::string& words, surface::May most) {
+    { h.reads(words, most) } -> std::same_as<bool>;    // one of this name asks to: false where nobody is brought to the program
+    { h.passes(words) } -> std::same_as<bool>;         // what the program says on the connection that came last is what they hear, and the other way
+    h.ends_reading();
+};
+template <Harness H>
+Report check_subject(H& h) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met || !met->does(part::subject)) return r;
+    if constexpr (Read<H>) {
+        auto& t = *met;
+        t.hold(!h.reads("agent:ada", May::read), "13.4 [SURFACE-SUBJECT] nobody is brought to a program that has no subject");
+        h.send(Speaks{.protocol = "openmui.tree@0.1"});
+        const auto comes = [&](std::string who, May most) -> std::optional<Reader> {
+            if (!h.reads(who, most)) return std::nullopt;
+            return t.template until<Reader>([](const Reader&) { return true; });
+        };
+        const auto first = comes("agent:ada", May::reversible);
+        if (!t.hold(first && first->who == "agent:ada" && first->most == May::reversible && first->protocol == "openmui.tree@0.1", "13.3 [SURFACE-SUBJECT] who reads is said, and the most they may do")) return r;
+        t.hold(h.passes("what is there"), "13.3 [SURFACE-SUBJECT] and what passes between the two passes");
+        const auto second = comes("person", May::read);
+        t.hold(second && second->number != first->number && h.passes("again"), "13.3 [SURFACE-SUBJECT] several read, each on a connection of its own");
+        h.ends_reading();
+        t.hold(!h.passes("no more"), "13.4 [SURFACE-SUBJECT] the right ends with the connection");
+        h.send(Speaks{});
+        t.window(1);    // whose answer comes after what was said before it was heard
+        t.hold(!h.reads("agent:ada", May::read), "13.2 [SURFACE-SUBJECT] a program that has a subject no more is read no more");
+    } else r.hold(true, "13 [SURFACE-SUBJECT] not examined: the harness has nobody who reads");
+    return r;
+}
+
 // What does not fit: each in a conversation of its own, which `begin` begins.
 template <class Begin>
 Report check_untrusted(Begin begin) {

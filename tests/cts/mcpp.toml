@@ -3,7 +3,7 @@
 [package]
 namespace   = "openlifa"
 name        = "opensal-conformance"
-version     = "0.8.0"
+version     = "0.8.1"
 description = "The checks an implementation of opensal runs against itself"
 license     = "Apache-2.0"
 authors     = ["OpenLifa"]

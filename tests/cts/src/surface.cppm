@@ -442,6 +442,96 @@ Report check_popups(H& h) {
     return r;
 }
 
+// Somebody who has the program shown elsewhere (3.9).
+template <class H>
+concept Elsewhere = requires(H& h, bool shown) {
+    { h.goes(shown) } -> std::same_as<bool>;    // to another place, of the same density and the same parts; false: to none
+};
+template <Harness H>
+Report check_elsewhere(H& h) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met) return r;
+    if constexpr (Elsewhere<H>) {
+        auto& t = *met;
+        const auto first = t.window(1);
+        if (!t.hold(first.has_value(), "3.1 [SURFACE-OPEN] a window comes")) return r;
+        t.hold(t.drawn(1, t.canvas(first->wide, first->high, kRed)).has_value(), "3.8 [SURFACE-FRAME] and is drawn");
+        const auto act = t.click(1);
+        // A key and a button are held while it goes.
+        const bool types = h.types(1, 42, true) && t.template until<Key>([](const Key& k) { return k.code == 42 && k.press == Press::down; }).has_value();
+        const bool points = h.points(1, 30, 30) && h.presses(1, button::left, true)
+            && t.template until<Pointer>([](const Pointer& p) { return p.does == Does::presses && std::abs(logical(p.x) - 30) < 1.5; }).has_value();
+        // And something popped up.
+        const auto pops = t.does(part::popup);
+        if (pops) {
+            h.send(Pop{.surface = 2, .of = 1, .x = 20, .y = 20, .wide = 60, .high = 16, .side = Side::below, .takes = Takes::nothing, .width = 90, .height = 40});
+            t.state(2, [](const State& s) { return (s.flags & is::seen) != 0; });
+        }
+        const auto known = t.states[1];
+        if (!t.hold(h.goes(true), "3.9 [SURFACE-ELSEWHERE] a program is shown at another place")) return r;
+        bool key = !types, button = !points, clicked = false, left = !points, popped = !pops, unseen = false, again = false;
+        std::optional<State> now;
+        while (!again) {
+            const auto m = h.receive();
+            if (!m) break;
+            if (const auto* k = std::get_if<Key>(&*m)) key |= k->code == 42 && k->press == Press::up;
+            if (const auto* p = std::get_if<Pointer>(&*m); p && p->surface == 1) {
+                const auto x = static_cast<std::int32_t>(p->x), y = static_cast<std::int32_t>(p->y);
+                const bool within = x >= 0 && y >= 0 && logical(p->x) < known.width && logical(p->y) < known.height;
+                if (p->does == Does::lets_go) button = true, clicked |= within;
+                left |= p->does == Does::leaves;
+            }
+            if (const auto* g = std::get_if<openhal::provider::Gone>(&*m)) popped |= g->number == 2;
+            if (const auto* s = std::get_if<State>(&*m); s && s->surface == 1) {
+                t.states[1] = *s;
+                unseen |= (s->flags & (is::seen | is::typed_to)) == 0;
+                again = unseen && (s->flags & is::seen);
+                now = *s;
+            }
+        }
+        t.hold(unseen && again, "3.9 [SURFACE-ELSEWHERE] a surface is neither typed to nor seen, and is seen again");
+        t.hold(key, "3.9 [SURFACE-ELSEWHERE] a key that was held is let go");
+        t.hold(button && !clicked && left, "3.9 [SURFACE-ELSEWHERE] a button is let go outside of the surface, and the pointer leaves");
+        t.hold(popped, "3.9 [SURFACE-ELSEWHERE] what popped up is gone");
+        const auto shows = [&](std::uint32_t colour) {
+            for (int i = 0; i < 500; ++i) {
+                const auto seen = h.sees(1);
+                if (!seen || (!seen->pixels.empty() && t.looks(1, seen->width / 2, seen->height / 2, colour))) return true;
+                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+            }
+            return false;
+        };
+        if (now && now->size == known.size) t.hold(shows(kRed), "3.9 [SURFACE-ELSEWHERE] where the size is the same the last frame is shown, and nothing is drawn anew");
+        if (act && h.copies(std::string(kText), "elsewhere") && t.does(part::clipboard)) {
+            const auto offer = t.template until<Offer>([](const Offer& o) { return o.place == Place::clipboard && !o.types.empty(); });
+            if (t.hold(offer.has_value(), "8.3 [SURFACE-TRANSFER] the clipboard is that of the other place")) {
+                t.hold(!t.pasted(offer->number, std::string(kText), act), "3.9 [SURFACE-ELSEWHERE] an act counts no more");
+                const auto fresh = t.strikes(1, {29, 47});
+                const auto what = t.pasted(offer->number, std::string(kText), fresh);
+                t.hold(what == "elsewhere", "3.9 [SURFACE-ELSEWHERE] and one that is given there does");
+            }
+        }
+        if (types) {
+            h.types(1, 30, true), h.types(1, 30, false);
+            const auto k = t.template until<Key>([](const Key& m) { return m.code == 30 && m.press == Press::down; });
+            t.hold(k && k->modifiers == 0 && k->symbol == 'a', "3.9 [SURFACE-ELSEWHERE] nothing of what was held is held there");
+        }
+
+        // Nowhere: the program goes on.
+        t.hold(h.goes(false) && t.flags(1, 0, is::seen | is::typed_to), "3.9 [SURFACE-ELSEWHERE] a program may be shown nowhere");
+        h.send(Open{.surface = 3, .title = "opened unseen", .width = 200, .height = 100});
+        const auto unseen_one = t.state(3, [](const State&) { return true; });
+        t.hold(unseen_one && unseen_one->width == 200 && unseen_one->height == 100 && !(unseen_one->flags & is::seen), "3.9 [SURFACE-ELSEWHERE] what is opened there has its size, and is not seen");
+        const auto waits = t.frame(1, t.canvas(t.states[1].wide, t.states[1].high, kGreen));
+        t.hold(h.goes(true) && t.flags(1, is::seen) && t.flags(3, is::seen), "3.9 [SURFACE-ELSEWHERE] and all of its windows are seen again");
+        t.hold(t.template until<Shown>([&](const Shown& s) { return s.surface == 1 && s.number == waits; }).has_value(), "3.9 [SURFACE-ELSEWHERE] a frame that was drawn meanwhile has its answer");
+    }
+    return r;
+}
+
 // Somebody who reads the program's subject (§13): the harness has them ask, and hears for them.
 template <class H>
 concept Read = requires(H& h, const std::string& words, surface::May most) {

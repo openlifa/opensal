@@ -13,7 +13,7 @@ own, and in memory where nobody looks. The specification, and its C++ modules.
 
 ```toml
 [dependencies]
-openlifa.opensal = "0.8.1"
+openlifa.opensal = "0.8.2"
 ```
 
 ```cpp

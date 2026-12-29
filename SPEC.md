@@ -1,4 +1,4 @@
-# opensal Specification, version 0.8.1 (draft)
+# opensal Specification, version 0.8.2 (draft)
 
 A program's surfaces upon a screen it shares with others: how it has one, how it draws, and how it
 learns what a person did there.
@@ -36,6 +36,7 @@ there is a second form (§10). [SURFACE-HELLO]
 
 2.3 What a provider can do is divided into **parts, each there whole or not at all**. A program learns
 which there are from `hello`, and does without the others. What it says of one that is not there is answered by nothing.
+What `hello` said holds for the whole conversation, also where the program is shown at a place that has less (3.9).
 
 | Part | What it is |
 |---|---|
@@ -96,6 +97,21 @@ where none is named. `shown` says that a person can see it, and when; until then
 until a **later** one is shown the memory is not the program's to write. A frame that 3.2 keeps from being shown is answered by `shown`
 with the time 0. The opacity counts in what popped up and where the border is the program's (§4); a picture within the
 provider's border is opaque, whatever it says. [SURFACE-FRAME]
+
+3.9 **A program may be shown elsewhere while it runs**: upon another desktop, on another device, or nowhere for a while. It is
+told nothing of that but what it may be told at any time, and need not know of it. [SURFACE-ELSEWHERE]
+
+- Its surfaces are neither typed to nor seen (3.4), and are again where they come to be shown. One that is opened while the
+  program is shown nowhere has its `state` as well, of the size it asked for.
+- Where the size and the density are the same, the last frame is shown there and nothing is drawn anew. Where they are not, the
+  size has another number (3.2), and a frame that waits is answered by `shown` with the time 0.
+- What a person had begun ends. A key that is held is let go. A button that is held is let go outside of the surface, so that nothing
+  is pressed by it, and the pointer leaves; a finger leaves (6.7). What is being composed is empty (7.1). What popped up is `gone`.
+  Nothing is held (6.6). An act counts no more (5.2).
+- The clipboard is that of the other place. What was asked for and not given yet is not there; what the program had offered is
+  asked for no more.
+- A part that the other place lacks (2.3) is one that nobody uses there: nothing is on the clipboard, nothing is dropped, nobody
+  touches. Where there is no input method, `text` is made of the keys.
 
 ## 4. The border
 
@@ -282,6 +298,7 @@ who reads mean the same moment.
 
 | Version | What |
 |---|---|
+| 0.8.2 | a program may be shown elsewhere while it runs (3.9). No message is new or other than it was |
 | 0.8.1 | the part `subject` (§13), in the place of the name `accessibility`, which was kept and never said. What a program of 0.8 says and hears is the same |
 | 0.8 | written anew, and not to be used with 0.7: several surfaces of a program, openhal's conversation in the place of a stream of bytes, sizes with numbers, a person's act shown for what matters, popups, the program's own border, touches and pens, the clipboard and dragging as one thing, files as files. Which displays a desktop has, and the list of its programs and windows, are taken out (1.3) |
 | up to 0.7 | one surface, a whole desktop's, over a stream of bytes |

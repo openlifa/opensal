@@ -1,4 +1,4 @@
-# opensal Specification, version 0.8.2 (draft)
+# opensal Specification, version 0.8.3 (draft)
 
 A program's surfaces upon a screen it shares with others: how it has one, how it draws, and how it
 learns what a person did there.
@@ -49,6 +49,7 @@ What `hello` said holds for the whole conversation, also where the program is sh
 | `text` | what the system's input method makes (§7) |
 | `clipboard`, `drop`, `drag` | what passes between programs: copied, dropped here, dragged from here (§8) |
 | `subject` | whoever may read what the program means, and not how it looks, is brought to it (§13) |
+| `far` | over a stream: frames under way, what moved, files (10.3 to 10.5) |
 
 [SURFACE-PARTS]
 
@@ -215,11 +216,29 @@ stands out, each where it is known, and again when it changes. What is not known
 
 10.1 Where two sides share no memory and pass no handles --- over a network, or through a machine's channel --- the same messages go over a
 stream of bytes. Each is preceded by its length in 32 bits. `memory`, `forget`, `files` and `reader` are not said there, and
-`text/uri-list` is not offered.
+a program offers no `text/uri-list` there: the names would be of another device. Nor does a provider, unless it has the part `far`.
 
 10.2 What a message would have in memory or in a file follows it, preceded by the length of what follows in 32 bits: the rows of a
 picture without gaps, of a frame those of each changed rectangle in turn; or what is given. Where that is shorter
 than what it stands for it is one block of LZ4; it is never longer. At most 2^28 bytes belong to a message.
+
+What follows is there where the provider has the part `far`.
+
+10.3 **Frames under way.** Whoever says the frames need not wait for `shown` before the next of a surface. Each says what is other than in the
+one before it, whether a person saw that or not; the first of a size (3.2) is whole. The provider shows the newest that is whole, and says `shown` of that one, which is
+the answer for all before it. How many are under way is for who says them to judge, by how long one waits before it goes: no longer than
+until the next picture of the screen. What would wait longer is left out before it is said, and the next has what it had. [SURFACE-FAR]
+
+10.4 `shifted` says, before a frame, that what lay in a rectangle of the picture lies at another place now: what a person scrolls. It holds for the picture
+before that frame, and of several each for what the one before it made. What was there stays, where nothing lies upon it. [SURFACE-SHIFTED]
+
+10.5 `file` gives a file in the place of `files`: the last part of its name, and what it holds. Directories are not given, and no
+file of more than 10.2 lets. Where none is left, one without a name says so. [SURFACE-FILE]
+
+10.6 A stream that ends without `ended` has broken, and another may take its place between the same two, for as long as the provider keeps what it
+shows. The provider says `hello` again, and the program `open`s and `pop`s its surfaces again under the numbers they had: each is the
+one that was there, and its `state` is said. What is not opened again within ten seconds goes. While there is no stream a surface shows its last picture,
+as one that is not typed to, and takes nothing. [SURFACE-AGAIN]
 
 ## 11. The messages
 
@@ -262,6 +281,8 @@ provider, *U* from the program. Every number of a rectangle is its left, top, wi
 | 287 | looks | P | dark u32, still u32 (each: 0 not known, 1 no, 2 yes), accent u32 (opaque ARGB, or 0) |
 | 288 | speaks | U | protocol string (empty: it speaks none any more), surface u32 (0: the program as a whole), node string |
 | 289 | reader (+ a connection) | P | number u64, protocol string, who string, most u32 (13.3) |
+| 290 | shifted | U | surface u32, rectangle u32 u32 u32 u32, x u32, y u32 (device pixels: where it lies now) (10.4) |
+| 291 | file | P | number u64, name string (empty: none), more u8, bytes u64 (10.5) |
 
 ## 12. Conformance
 
@@ -298,6 +319,7 @@ who reads mean the same moment.
 
 | Version | What |
 |---|---|
+| 0.8.3 | the part `far` (10.3 to 10.6), for a program that is shown on another device: frames under way, `shifted`, `file`, and a stream that takes the place of another. Where no stream is, nothing is new |
 | 0.8.2 | a program may be shown elsewhere while it runs (3.9). No message is new or other than it was |
 | 0.8.1 | the part `subject` (§13), in the place of the name `accessibility`, which was kept and never said. What a program of 0.8 says and hears is the same |
 | 0.8 | written anew, and not to be used with 0.7: several surfaces of a program, openhal's conversation in the place of a stream of bytes, sizes with numbers, a person's act shown for what matters, popups, the program's own border, touches and pens, the clipboard and dragging as one thing, files as files. Which displays a desktop has, and the list of its programs and windows, are taken out (1.3) |

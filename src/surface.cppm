@@ -296,8 +296,24 @@ struct Reader {                                        // provider → program; 
     static void members(auto& m, auto&& f) { f(m.number, m.protocol, m.who, m.most); }
 };
 
+// ── over a stream alone (§10) ───────────────────────────────────────
+
+struct Shifted {                                       // before a frame: what lay there lies here now; device pixels
+    static constexpr std::uint32_t kNumber = 290;
+    std::uint32_t surface { 0 }, left { 0 }, top { 0 }, width { 0 }, height { 0 }, x { 0 }, y { 0 };
+    static void members(auto& m, auto&& f) { f(m.surface, m.left, m.top, m.width, m.height, m.x, m.y); }
+};
+struct File {                                          // provider → program; what it holds follows
+    static constexpr std::uint32_t kNumber = 291;
+    std::uint64_t number { 0 };
+    std::string   name;                                // its last part; empty: there is none to give
+    bool          more { false };
+    std::uint64_t bytes { 0 };
+    static void members(auto& m, auto&& f) { f(m.number, m.name, m.more, m.bytes); }
+};
+
 using Own = std::variant<Open, Pop, Shut, State, Frame, Shown, Title, Icon, Limits, Resize, Become, Asked, Stay, Areas, Menu, Cursor, Hold, Key, Pointer, Wheel,
-                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader>;
+                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader, Shifted, File>;
 using Message = wire::Join<provider::Common, Own>;
 
 std::vector<std::byte> encode(const Message& message);

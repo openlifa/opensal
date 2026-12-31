@@ -16,8 +16,8 @@ inline constexpr std::string_view kVariable = "OPENSAL";
 // What a provider has, whole or not at all (§2.3).
 namespace part {
 inline constexpr std::string_view surface = "surface", popup = "popup", border = "border", picture = "cursor-picture", lock = "lock", grab = "grab", touch = "touch",
-                                  pen = "pen", text = "text", clipboard = "clipboard", drop = "drop", drag = "drag", subject = "subject";
-inline constexpr std::array all{surface, popup, border, picture, lock, grab, touch, pen, text, clipboard, drop, drag, subject};
+                                  pen = "pen", text = "text", clipboard = "clipboard", drop = "drop", drag = "drag", subject = "subject", far = "far";
+inline constexpr std::array all{surface, popup, border, picture, lock, grab, touch, pen, text, clipboard, drop, drag, subject, far};
 }
 
 inline constexpr std::size_t   kMostSurfaces = 64;                            // of one program (§3.1)

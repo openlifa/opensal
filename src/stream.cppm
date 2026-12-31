@@ -62,6 +62,7 @@ std::expected<std::uint64_t, std::string> content_of(const surface::Message& mes
         } else if constexpr (std::same_as<M, surface::Icon>) return picture(m.memory, m.side, m.side);
         else if constexpr (std::same_as<M, surface::Cursor> || std::same_as<M, surface::Drag>) return picture(m.memory, m.width, m.height);
         else if constexpr (std::same_as<M, surface::Give>) return m.there ? m.bytes : 0;
+        else if constexpr (std::same_as<M, surface::File>) return m.bytes;
         else return 0;
     }, message);
     if (!bytes) return std::unexpected(std::format("a stream does not carry this message {}", wire::number_of(message)));

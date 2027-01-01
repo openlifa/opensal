@@ -103,9 +103,14 @@ struct Talk {
         const auto s = until<surface::Shown>([&](const surface::Shown& m) { return m.surface == number && m.number == n; });
         return s ? std::optional(s->when) : std::nullopt;
     }
+    // `shown` says when a person sees it, which may be a moment from now, and on another device a little more: it is looked at until it is there.
     bool looks(std::uint32_t number, std::uint32_t x, std::uint32_t y, std::uint32_t colour) {
-        const auto seen = h.sees(number);
-        return !seen || (x < seen->width && y < seen->height && (seen->pixels[std::size_t{y} * seen->width + x] & 0xffffff) == (colour & 0xffffff));
+        for (int i = 0;; ++i) {
+            const auto seen = h.sees(number);
+            if (!seen || (x < seen->width && y < seen->height && (seen->pixels[std::size_t{y} * seen->width + x] & 0xffffff) == (colour & 0xffffff))) return true;
+            if (i == 200) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        }
     }
 
     // A window that is typed to, and the size it has.

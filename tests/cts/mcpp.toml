@@ -3,7 +3,7 @@
 [package]
 namespace   = "openlifa"
 name        = "opensal-conformance"
-version     = "0.8.3"
+version     = "0.8.4"
 description = "The checks an implementation of opensal runs against itself"
 license     = "Apache-2.0"
 authors     = ["OpenLifa"]
@@ -14,8 +14,8 @@ kind = "lib"
 
 [dependencies]
 openlifa.opensal             = { path = "../.." }
-openlifa.openhal             = "0.7.0"
-openlifa.openhal-conformance = "0.7.0"
+openlifa.openhal             = "0.8.0"
+openlifa.openhal-conformance = "0.8.0"
 
 [build]
 sources = ["src/*.cppm"]

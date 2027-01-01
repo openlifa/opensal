@@ -7,7 +7,7 @@ members = ["tests/cts"]
 [package]
 namespace   = "openlifa"
 name        = "opensal"
-version     = "0.8.3"
+version     = "0.8.4"
 description = "opensal: a program's surfaces upon a screen it shares -- the specification and its C++ modules"
 license     = "Apache-2.0"
 authors     = ["OpenLifa"]
@@ -17,7 +17,7 @@ repo        = "https://github.com/openlifa/opensal"
 kind = "lib"
 
 [dependencies]
-openlifa.openhal = "0.7.0"
+openlifa.openhal = { path = "/tmp/lk-doc/rel/s2/openhal" }
 
 [test]
 discover = ["tests/*.cpp"]

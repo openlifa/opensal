@@ -1,4 +1,4 @@
-# opensal Specification, version 0.8.3 (draft)
+# opensal Specification, version 0.8.5 (draft)
 
 A program's surfaces upon a screen it shares with others: how it has one, how it draws, and how it
 learns what a person did there.
@@ -15,7 +15,7 @@ provider and its user (§3.5 to §3.12), shared memory, a picture's layout (§6.
 openhal is what a device is, and is there without a desktop; opensal is there once a second program is.
 
 1.3 Out of scope, because a program answers for it that has nothing to do with a window: notifications,
-the tray, choosing files, starting programs, the list of windows. Out of scope as well: where a window lies
+the tray, starting programs, the list of windows. Out of scope as well: where a window lies
 on a screen, which no program is told or may say.
 
 1.4 **Nothing here is any system's.** A program that speaks opensal is the same upon another system's
@@ -48,6 +48,8 @@ What `hello` said holds for the whole conversation, also where the program is sh
 | `touch`, `pen` | fingers and pens as such (6.7) |
 | `text` | what the system's input method makes (§7) |
 | `clipboard`, `drop`, `drag` | what passes between programs: copied, dropped here, dragged from here (§8) |
+| `pick` | a person chooses files for the program to read, and it has those alone (8.7) |
+| `save` | and a directory, or a name to save under (8.8); only with `pick` |
 | `subject` | whoever may read what the program means, and not how it looks, is brought to it (§13) |
 | `far` | over a stream: frames under way, what moved, files (10.3 to 10.5) |
 
@@ -139,6 +141,7 @@ needs one that counts, and is otherwise not done:
 | come before the others, take all of the screen | `become` |
 | hold the pointer, or the keys | `hold` |
 | begin to drag | `drag`, while it is held |
+| have a person choose files | `pick` |
 | the system's menu | `menu` |
 
 So a program behind the others takes nobody's place, and reads nothing that was copied in another; and a person who pastes
@@ -207,6 +210,22 @@ or with no types where it went away. Before it is dropped nothing of it is given
 
 8.6 `drag` begins one, with a picture that goes along; `dragged` says where it ended: taken, or not.
 
+8.7 **A person chooses files, and the program has those alone.** `pick` asks for it, for a surface, with an act (5.2) and
+under a number from 2^63 on, which no offer has: a file to open or several, with a title and the endings that are meant. The provider shows
+what a person chooses in, over that surface, and says there in words of its own who asks; the title is the program's, of one line and of a
+length the provider bounds. The program sees nothing of it. Every `pick` is answered once, by `files` under its number (8.2): with what was chosen, or with
+none where the person chose none, the act does not count, another `pick` of that surface is not answered yet, or the surface goes, here or
+to another place (3.9). Nothing says where the files lie. The endings are a help for the person; a program looks at what it is given. [SURFACE-PICK]
+
+8.8 `pick` asks for a directory too, and for a name to save under; the handle is then upon the place itself. That of a directory is
+only to be read, with what lies in it. That of a name is to be written, and upon the file of that name: one that was there keeps what it holds until the program
+writes, and a program that has written sets its length. These two are a part of their own, `save`: a provider states it where such a handle can be used where the
+program runs, and answers by none without it, or where that holds for a directory alone and one is asked for. A name to begin with is one
+name: what is before its last separator is not taken. [SURFACE-SAVE]
+
+8.9 Not settled: a file that is saved is written in its place, and one that is broken off in the middle is half of each. That a program says when it is
+done, and the provider then puts the new one in the place of the old, needs a message more.
+
 ## 9. How the person has it
 
 9.1 `looks` says whether the person has their system light or dark, wants less motion, and which colour they chose for what
@@ -233,7 +252,8 @@ until the next picture of the screen. What would wait longer is left out before 
 before that frame, and of several each for what the one before it made. What was there stays, where nothing lies upon it. [SURFACE-SHIFTED]
 
 10.5 `file` gives a file in the place of `files`: the last part of its name, and what it holds. Directories are not given, and no
-file of more than 10.2 lets. Where none is left, one without a name says so. [SURFACE-FILE]
+file of more than 10.2 lets. Where none is left, one without a name says so. A handle upon
+a place is not given at all, and a provider does not state the part `save` here. [SURFACE-FILE]
 
 10.6 A stream that ends without `ended` has broken, and another may take its place between the same two, for as long as the provider keeps what it
 shows. The provider says `hello` again, and the program `open`s and `pop`s its surfaces again under the numbers they had: each is the
@@ -283,6 +303,7 @@ provider, *U* from the program. Every number of a rectangle is its left, top, wi
 | 289 | reader (+ a connection) | P | number u64, protocol string, who string, most u32 (13.3) |
 | 290 | shifted | U | surface u32, rectangle u32 u32 u32 u32, x u32, y u32 (device pixels: where it lies now) (10.4) |
 | 291 | file | P | number u64, name string (empty: none), more u8, bytes u64 (10.5) |
+| 292 | pick | U | number u64, surface u32, act u64, what u32 (0 a file, 1 files, 2 a directory, 3 to save), title string, name string, endings list of strings |
 
 ## 12. Conformance
 
@@ -319,6 +340,7 @@ who reads mean the same moment.
 
 | Version | What |
 |---|---|
+| 0.8.5 | the parts `pick` and `save` (8.7, 8.8): a person chooses files for a program, which has those and nothing that says where they lie. No other message is new or other than it was |
 | 0.8.3 | the part `far` (10.3 to 10.6), for a program that is shown on another device: frames under way, `shifted`, `file`, and a stream that takes the place of another. Where no stream is, nothing is new |
 | 0.8.2 | a program may be shown elsewhere while it runs (3.9). No message is new or other than it was |
 | 0.8.1 | the part `subject` (§13), in the place of the name `accessibility`, which was kept and never said. What a program of 0.8 says and hears is the same |

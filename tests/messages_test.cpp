@@ -23,7 +23,8 @@ const std::vector<Message> kAll{
     Wheel{1, 2, 3, 4, 0, static_cast<std::uint32_t>(-120), 0}, Moved{1, 2, 3, 4}, Touch{1, 2, 3, Does::moves, 4, 5, 6, 7}, Pen{1, 2, 3, Does::presses, 4, 5, 6, 7, 8, pen::touches},
     Typing{1, true, 2, 3, 4, 5, Purpose::lines}, Text{1, false, "ni", 0, 2}, Offer{.number = 4, .surface = 1, .act = 2, .types = {"text/plain"}}, Ask{4, "text/plain", 2},
     Give{4, "text/plain", true, 9}, Files{4, {"a", "b"}, true}, Drag{.number = 5, .surface = 1, .act = 2, .types = {"text/plain"}}, Dragged{5, true}, Looks{Known::yes, Known::no, 0xff336699},
-    Speaks{"openmui.tree@0.1", 1, "main"}, Reader{1, "openmui.tree@0.1", "agent:ada", May::reversible}, Shifted{1, 0, 40, 640, 400, 0, 0}, File{4, "a letter.txt", false, 700}};
+    Speaks{"openmui.tree@0.1", 1, "main"}, Reader{1, "openmui.tree@0.1", "agent:ada", May::reversible}, Shifted{1, 0, 40, 640, 400, 0, 0}, File{4, "a letter.txt", false, 700},
+    Pick{.number = kPicked + 6, .surface = 1, .act = 2, .what = What::save, .title = "Save", .name = "a letter.txt", .endings = {"txt"}}};
 
 std::vector<std::byte> bytes_of(std::string_view s) {
     std::vector<std::byte> out;
@@ -48,7 +49,7 @@ int main() {
             expect(!decode(longer));
         }
         expect(seen.size() == kAll.size() && seen.size() == std::variant_size_v<Message>) << "every message is examined";
-        expect(*seen.rbegin() == 291u && *std::ranges::lower_bound(seen, 8u) == kFirst);
+        expect(*seen.rbegin() == 292u && *std::ranges::lower_bound(seen, 8u) == kFirst);
         std::mt19937_64 random{20261226};
         for (int round = 0; round < 30'000; ++round) {
             auto bytes = encode(kAll[random() % kAll.size()]);

@@ -266,6 +266,21 @@ struct Dragged {                                       // provider → program: 
     static void members(auto& m, auto&& f) { f(m.number, m.taken); }
 };
 
+// ── a person chooses files (§8.7, §8.8) ─────────────────────────────
+
+inline constexpr std::uint64_t kPicked = 1ull << 63;      // the first number of a `Pick`
+enum class What : std::uint8_t { file, files, directory, save };    // the last two are the part `save`'s
+struct Pick {                                          // answered by `Files` of this number, once
+    static constexpr std::uint32_t kNumber = 292;
+    std::uint64_t            number { 0 };
+    std::uint32_t            surface { 0 };
+    std::uint64_t            act { 0 };
+    What                     what { What::file };
+    std::string              title, name;              // `name`: to begin with; its last part counts
+    std::vector<std::string> endings;                  // "png"; none: any
+    static void members(auto& m, auto&& f) { f(m.number, m.surface, m.act, m.what, m.title, m.name, m.endings); }
+};
+
 // ── how the person has it (§9) ──────────────────────────────────────
 
 enum class Known : std::uint8_t { unknown, no, yes };
@@ -313,7 +328,7 @@ struct File {                                          // provider → program; 
 };
 
 using Own = std::variant<Open, Pop, Shut, State, Frame, Shown, Title, Icon, Limits, Resize, Become, Asked, Stay, Areas, Menu, Cursor, Hold, Key, Pointer, Wheel,
-                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader, Shifted, File>;
+                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader, Shifted, File, Pick>;
 using Message = wire::Join<provider::Common, Own>;
 
 std::vector<std::byte> encode(const Message& message);
@@ -333,6 +348,7 @@ template <> struct openhal::wire::Range<opensal::surface::Press> : opensal::surf
 template <> struct openhal::wire::Range<opensal::surface::Does> : opensal::surface::From0<opensal::surface::Does, opensal::surface::Does::leaves> {};
 template <> struct openhal::wire::Range<opensal::surface::Purpose> : opensal::surface::From0<opensal::surface::Purpose, opensal::surface::Purpose::lines> {};
 template <> struct openhal::wire::Range<opensal::surface::Place> : opensal::surface::From0<opensal::surface::Place, opensal::surface::Place::over> {};
+template <> struct openhal::wire::Range<opensal::surface::What> : opensal::surface::From0<opensal::surface::What, opensal::surface::What::save> {};
 template <> struct openhal::wire::Range<opensal::surface::Known> : opensal::surface::From0<opensal::surface::Known, opensal::surface::Known::yes> {};
 template <> struct openhal::wire::Range<opensal::surface::May> : opensal::surface::From0<opensal::surface::May, opensal::surface::May::external> {};
 

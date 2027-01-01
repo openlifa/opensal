@@ -573,6 +573,70 @@ Report check_subject(H& h) {
     return r;
 }
 
+// A person who chooses files (§8.7, §8.8). A harness that has none leaves it out.
+template <class H>
+concept Chooses = requires(H& h, const std::vector<std::pair<std::string, std::string>>& files, const std::string& words, bool on) {
+    h.chooses(files);                                      // what they choose when they are asked next: a name and what it holds; none of them: none
+    h.ponders(on);                                         // while it is so they have not chosen yet
+    { h.was_asked() } -> std::same_as<std::size_t>;        // how often they were asked so far
+    { h.was_offered() } -> std::same_as<std::string>;      // the name they were asked to begin with
+    { h.writes_chosen(words) } -> std::same_as<bool>;      // the program writes this to the handle that came last, and sets the file's length
+    { h.chosen_holds() } -> std::same_as<std::string>;     // what the first file they chose holds now
+};
+template <Harness H>
+Report check_pick(H& h) {
+    using namespace detail;
+    using namespace surface;
+    Report r;
+    auto met = meets(h, r);
+    if (!met || !met->does(part::pick)) return r;
+    if constexpr (Chooses<H>) {
+        auto& t = *met;
+        if (!t.window(1)) return r;
+        const auto answered = [&](std::uint64_t number) { return t.template until<Files>([&](const Files& f) { return f.number == number && !f.more; }); };
+        h.chooses({{"a letter.txt", "what it holds"}});
+        h.send(Pick{.number = kPicked + 1, .surface = 1});
+        const auto unasked = answered(kPicked + 1);
+        t.hold(unasked && unasked->names.empty() && h.was_asked() == 0, "8.7 [SURFACE-PICK] without an act nobody is asked, and that is answered");
+        h.send(Pick{.number = kPicked + 2, .surface = 1, .act = t.click(1), .endings = {"txt"}});
+        const auto one = answered(kPicked + 2);
+        const auto held = h.contents();
+        t.hold(one && one->names == std::vector<std::string>{"a letter.txt"} && held == std::vector<std::string>{"what it holds"}, "8.7 [SURFACE-PICK] what a person chose is given, by its name and as a file");
+        h.chooses({});
+        h.send(Pick{.number = kPicked + 3, .surface = 1, .act = t.click(1), .what = What::files});
+        const auto none = answered(kPicked + 3);
+        t.hold(none && none->names.empty(), "8.7 [SURFACE-PICK] who chooses none gives none, and that is answered");
+        h.chooses({{"another.txt", "and this"}});
+        // Both acts before either pick: a system may hear nothing of a person while it asks them.
+        const std::array acts{t.click(1), t.click(1)};
+        h.ponders(true);
+        h.send(Pick{.number = kPicked + 4, .surface = 1, .act = acts[0]});
+        h.send(Pick{.number = kPicked + 5, .surface = 1, .act = acts[1]});
+        const auto second = answered(kPicked + 5);
+        t.hold(second && second->names.empty(), "8.7 [SURFACE-PICK] a person is asked one thing at a time");
+        h.ponders(false);
+        const auto first = answered(kPicked + 4);
+        t.hold(first && first->names == std::vector<std::string>{"another.txt"}, "8.7 [SURFACE-PICK] and what was asked first is answered when they have chosen");
+        h.chooses({{"new", "what lay there before"}});
+        const auto before = h.was_asked();
+        h.send(Pick{.number = kPicked + 6, .surface = 1, .act = t.click(1), .what = What::save, .name = "/etc/xdg/autostart/new"});
+        const auto saved = answered(kPicked + 6);
+        if (t.does(part::save)) {
+            t.hold(h.was_offered() == "new", "8.8 [SURFACE-SAVE] a name to begin with is a name, and not a place");
+            t.hold(h.chosen_holds() == "what lay there before", "8.8 [SURFACE-SAVE] what lay there is there until the program writes");
+            t.hold(saved && saved->names == std::vector<std::string>{"new"} && h.writes_chosen("written") && h.chosen_holds() == "written", "8.8 [SURFACE-SAVE] what is saved goes where the person chose");
+        } else t.hold(saved && saved->names.empty() && h.was_asked() == before, "8.8 [SURFACE-SAVE] without the part nobody is asked where to save, and that is answered");
+        const auto last = t.click(1);
+        h.ponders(true);
+        h.send(Pick{.number = kPicked + 7, .surface = 1, .act = last});
+        h.send(Shut{1});
+        const auto gone = answered(kPicked + 7);
+        h.ponders(false);
+        t.hold(gone && gone->names.empty(), "8.7 [SURFACE-PICK] a surface that goes while they choose is answered");
+    } else r.hold(true, "8.7 [SURFACE-PICK] not examined: the harness has nobody who chooses");
+    return r;
+}
+
 // What does not fit: each in a conversation of its own, which `begin` begins.
 template <class Begin>
 Report check_untrusted(Begin begin) {
@@ -581,6 +645,7 @@ Report check_untrusted(Begin begin) {
     Report r;
     const std::vector<std::pair<std::string_view, std::vector<Message>>> wrong{
         {"a surface of the number 0", {Open{.surface = 0, .width = 10, .height = 10}}},
+        {"a pick under the number of an offer", {Open{.surface = 1, .width = 10, .height = 10}, Pick{.number = 1, .surface = 1}}},
         {"a surface of a number too large", {Open{.surface = kMostNumber + 1, .width = 10, .height = 10}}},
         {"two surfaces of one number", {Open{.surface = 1, .width = 10, .height = 10}, Open{.surface = 1, .width = 10, .height = 10}}},
         {"a surface of no size", {Open{.surface = 1, .width = 0, .height = 10}}},

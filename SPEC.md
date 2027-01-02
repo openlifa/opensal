@@ -1,4 +1,4 @@
-# opensal Specification, version 0.8.5 (draft)
+# opensal Specification, version 0.8.6 (draft)
 
 A program's surfaces upon a screen it shares with others: how it has one, how it draws, and how it
 learns what a person did there.
@@ -10,7 +10,7 @@ part of it. It defines **surfaces** --- windows, dialogs and what pops up beside
 the keys and the pointer of a person while they are at them, the text a person writes there, and what
 passes from one program to another by a person's hand.
 
-1.2 It refers to openhal 0.7 and defines nothing again that is defined there: the conversation of a
+1.2 It refers to openhal 0.8 and defines nothing again that is defined there: the conversation of a
 provider and its user (§3.5 to §3.12), shared memory, a picture's layout (§6.5), the place of a key (§6.10).
 openhal is what a device is, and is there without a desktop; opensal is there once a second program is.
 
@@ -46,6 +46,7 @@ What `hello` said holds for the whole conversation, also where the program is sh
 | `cursor-picture` | a pointer the program drew (6.5) |
 | `lock`, `grab` | the pointer held where it is, the keys kept from the system (6.6) |
 | `touch`, `pen` | fingers and pens as such (6.7) |
+| `gamepad` | gamepads, which shake too (6.8, 6.9) |
 | `text` | what the system's input method makes (§7) |
 | `clipboard`, `drop`, `drag` | what passes between programs: copied, dropped here, dragged from here (§8) |
 | `pick` | a person chooses files for the program to read, and it has those alone (8.7) |
@@ -115,6 +116,7 @@ told nothing of that but what it may be told at any time, and need not know of i
   asked for no more.
 - A part that the other place lacks (2.3) is one that nobody uses there: nothing is on the clipboard, nothing is dropped, nobody
   touches. Where there is no input method, `text` is made of the keys.
+- Each gamepad that was told of is gone (6.8); one of the other place is told of as it was here.
 
 ## 4. The border
 
@@ -178,6 +180,22 @@ person always lets go. [SURFACE-HOLD]
 6.7 `touch` and `pen` tell of each finger by its number and of a pen with its pressure (0 to 65535), its tilt in
 degrees, and what of it is down: 1 the tip, 2 and 4 its buttons, 8 that it is the other end. A finger that `leaves` was not meant, and undoes what it began. Where
 these parts are not there, a finger and a pen are the pointer.
+
+6.8 **A gamepad is the surface's that is typed to.** A program says by `plays` that it wants them, and is told of none until it does.
+`pad` tells of one once a person pressed a button of it at a surface of the program, so that no program learns what else is connected: its
+number, which no other has in the conversation, its name, and its axes with their range. `pad` says when one is gone as well. A program that wants them no
+longer is told that each is gone, and where it wants them again a press makes each known anew. [SURFACE-GAMEPAD]
+
+- `played` gives what happened to one at one time, as openhal's events (openhal §6.10, §6.11): a button by its place, 1 down and 0 up, and an axis. A
+  stick and the cross rest at 0, in the middle of their range, and a trigger at 0, where its range begins.
+- Of an axis that moved again before the program was told, where it is now is enough. Each press and each letting go is told, in their order.
+- What is pressed has its act (5.1), the press that made the gamepad known as any other.
+- Where the surface is typed to no longer, what was held is let go and every axis rests, by a message of its own (6.1). The first `played` of a gamepad, and the
+  first after that, say how each axis stands. A button that was down already when the surface came to be typed to is told of when it is pressed again.
+- A provider keeps the button that is the system's, and may keep others while it shows something of its own.
+
+6.9 `shake` shakes one, and the next takes its place. It lasts five seconds at most, whatever it says, and ends where the surface is typed to no longer. A
+gamepad that cannot does nothing. [SURFACE-SHAKE]
 
 ## 7. Text
 
@@ -304,6 +322,10 @@ provider, *U* from the program. Every number of a rectangle is its left, top, wi
 | 290 | shifted | U | surface u32, rectangle u32 u32 u32 u32, x u32, y u32 (device pixels: where it lies now) (10.4) |
 | 291 | file | P | number u64, name string (empty: none), more u8, bytes u64 (10.5) |
 | 292 | pick | U | number u64, surface u32, act u64, what u32 (0 a file, 1 files, 2 a directory, 3 to save), title string, name string, endings list of strings |
+| 293 | plays | U | wanted u8 |
+| 294 | pad | P | pad u32 (not 0), there u8, name string, axes list of u32, three each: code, least, most |
+| 295 | played | P | surface u32, pad u32, act u64, when u64, events list of u64 (as of openhal's `report`) |
+| 296 | shake | U | pad u32, strong u32, weak u32 (0 to 65535), milliseconds u32 |
 
 ## 12. Conformance
 
@@ -340,6 +362,7 @@ who reads mean the same moment.
 
 | Version | What |
 |---|---|
+| 0.8.6 | the part `gamepad` (6.8, 6.9): what a person does with a gamepad is told to the surface that is typed to. No other message is new or other than it was |
 | 0.8.5 | the parts `pick` and `save` (8.7, 8.8): a person chooses files for a program, which has those and nothing that says where they lie. No other message is new or other than it was |
 | 0.8.3 | the part `far` (10.3 to 10.6), for a program that is shown on another device: frames under way, `shifted`, `file`, and a stream that takes the place of another. Where no stream is, nothing is new |
 | 0.8.2 | a program may be shown elsewhere while it runs (3.9). No message is new or other than it was |

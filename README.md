@@ -13,7 +13,7 @@ own, and in memory where nobody looks. The specification, and its C++ modules.
 
 ```toml
 [dependencies]
-openlifa.opensal = "0.8.5"
+openlifa.opensal = "0.8.6"
 ```
 
 ```cpp
@@ -36,7 +36,7 @@ const auto bytes = encode(Open{.surface = 1, .title = "A window", .name = "examp
 
 - Not an implementation: [luban-os/osal](https://github.com/luban-os/osal) is one.
 - Not a device: a display and a keyboard are [openhal](https://github.com/openlifa/openhal)'s, which it stands upon.
-- Not a desktop: notifications, the tray and choosing files are services of one.
+- Not a desktop: notifications, the tray and starting programs are services of one.
 
 ## Build and test
 

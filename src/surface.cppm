@@ -281,6 +281,34 @@ struct Pick {                                          // answered by `Files` of
     static void members(auto& m, auto&& f) { f(m.number, m.surface, m.act, m.what, m.title, m.name, m.endings); }
 };
 
+// ── gamepads (§6.8, §6.9) ───────────────────────────────────────────
+
+struct Plays {
+    static constexpr std::uint32_t kNumber = 293;
+    bool wanted { false };
+    static void members(auto& m, auto&& f) { f(m.wanted); }
+};
+struct Pad {                                           // provider → program
+    static constexpr std::uint32_t kNumber = 294;
+    std::uint32_t              pad { 0 };
+    bool                       there { false };
+    std::string                name;
+    std::vector<std::uint32_t> axes;                   // three each: openhal's code, least, most
+    static void members(auto& m, auto&& f) { f(m.pad, m.there, m.name, m.axes); }
+};
+struct Played {                                        // provider → program
+    static constexpr std::uint32_t kNumber = 295;
+    std::uint32_t              surface { 0 }, pad { 0 };
+    std::uint64_t              act { 0 }, when { 0 };
+    std::vector<std::uint64_t> events;                 // `openhal::input::Event::packed`, of one time and whole
+    static void members(auto& m, auto&& f) { f(m.surface, m.pad, m.act, m.when, m.events); }
+};
+struct Shake {
+    static constexpr std::uint32_t kNumber = 296;
+    std::uint32_t pad { 0 }, strong { 0 }, weak { 0 }, milliseconds { 0 };
+    static void members(auto& m, auto&& f) { f(m.pad, m.strong, m.weak, m.milliseconds); }
+};
+
 // ── how the person has it (§9) ──────────────────────────────────────
 
 enum class Known : std::uint8_t { unknown, no, yes };
@@ -328,7 +356,7 @@ struct File {                                          // provider → program; 
 };
 
 using Own = std::variant<Open, Pop, Shut, State, Frame, Shown, Title, Icon, Limits, Resize, Become, Asked, Stay, Areas, Menu, Cursor, Hold, Key, Pointer, Wheel,
-                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader, Shifted, File, Pick>;
+                         Moved, Touch, Pen, Typing, Text, Offer, Ask, Give, Files, Drag, Dragged, Looks, Speaks, Reader, Shifted, File, Pick, Plays, Pad, Played, Shake>;
 using Message = wire::Join<provider::Common, Own>;
 
 std::vector<std::byte> encode(const Message& message);

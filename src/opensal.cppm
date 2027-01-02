@@ -16,14 +16,15 @@ inline constexpr std::string_view kVariable = "OPENSAL";
 // What a provider has, whole or not at all (§2.3).
 namespace part {
 inline constexpr std::string_view surface = "surface", popup = "popup", border = "border", picture = "cursor-picture", lock = "lock", grab = "grab", touch = "touch",
-                                  pen = "pen", text = "text", clipboard = "clipboard", drop = "drop", drag = "drag", pick = "pick", save = "save", subject = "subject",
+                                  pen = "pen", gamepad = "gamepad", text = "text", clipboard = "clipboard", drop = "drop", drag = "drag", pick = "pick", save = "save", subject = "subject",
                                   far = "far";
-inline constexpr std::array all{surface, popup, border, picture, lock, grab, touch, pen, text, clipboard, drop, drag, pick, save, subject, far};
+inline constexpr std::array all{surface, popup, border, picture, lock, grab, touch, pen, gamepad, text, clipboard, drop, drag, pick, save, subject, far};
 }
 
 inline constexpr std::size_t   kMostSurfaces = 64;                            // of one program (§3.1)
 inline constexpr std::uint32_t kMostNumber = 0x3fff'ffff;                     // of a surface
 inline constexpr auto          kActLasts = std::chrono::seconds{5};             // how long a person's act counts (§5.2)
+inline constexpr std::uint32_t kShakesMost = 5000;                            // milliseconds a gamepad shakes (§6.9)
 inline constexpr auto          kAnswerWithin = std::chrono::seconds{5};         // to a person who closes a window (§3.7)
 
 // How a surface is (§3.4). The first five are openhal's of a display.

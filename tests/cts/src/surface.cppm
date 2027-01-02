@@ -7,6 +7,7 @@ export module opensal.conformance.surface;
 import std;
 export import openhal.conformance;
 export import openhal.conformance.provider;
+export import openhal.input;
 export import opensal.surface;
 import opensal.keys;
 
@@ -634,6 +635,84 @@ Report check_pick(H& h) {
         h.ponders(false);
         t.hold(gone && gone->names.empty(), "8.7 [SURFACE-PICK] a surface that goes while they choose is answered");
     } else r.hold(true, "8.7 [SURFACE-PICK] not examined: the harness has nobody who chooses");
+    return r;
+}
+
+// A person at a gamepad (§6.8, §6.9). A harness that has none leaves it out.
+template <class H>
+concept Player = requires(H& h, std::uint16_t code, std::int32_t value) {
+    { h.connects("a name", std::vector<std::uint32_t>{}) } -> std::same_as<bool>;    // one more gamepad: its axes, three each
+    { h.plays(std::vector<openhal::input::Event>{}) } -> std::same_as<bool>;         // on the one that was connected last, at one time
+    { h.heard() } -> std::same_as<bool>;                                             // whether the gamepads are read for somebody now
+    { h.unplugs() } -> std::same_as<bool>;                                           // that one
+    { h.shaken() } -> std::same_as<std::array<std::uint32_t, 3>>;                    // how it was last told to shake: strong, weak, milliseconds
+};
+template <Harness H>
+Report check_gamepad(H& h) {
+    using namespace detail;
+    using namespace surface;
+    namespace ev = openhal::input::ev;
+    Report r;
+    auto met = meets(h, r);
+    if (!met || !met->does(part::gamepad)) return r;
+    if constexpr (Player<H>) {
+        auto& t = *met;
+        using Event = openhal::input::Event;
+        constexpr std::uint16_t kSouth = 0x130, kEast = 0x131;
+        const auto has = [](const Played& p, Event e) { return std::ranges::contains(p.events, e.packed()); };
+        // What a press of the surface tells is told after whatever a gamepad did before it: nothing of one came until then.
+        const auto silent = [&] {
+            bool none = true;
+            h.points(1, 20, 20), h.presses(1, button::left, true), h.presses(1, button::left, false);
+            while (auto m = h.receive()) {
+                none &= !std::holds_alternative<Pad>(*m) && !std::holds_alternative<Played>(*m);
+                if (const auto* p = std::get_if<Pointer>(&*m); p && p->does == Does::lets_go) break;
+            }
+            return none;
+        };
+        // A gamepad is told a moment after the program said so.
+        const auto shakes = [&](std::array<std::uint32_t, 3> so) {
+            for (int i = 0; i < 200 && h.shaken() != so; ++i) std::this_thread::sleep_for(std::chrono::milliseconds{10});
+            return h.shaken() == so;
+        };
+        if (!t.window(1) || !h.connects("a gamepad", {ev::abs_x, 0, 255, ev::abs_y, 0, 255, ev::abs_z, 0, 255})) return r;
+        h.plays({{ev::key, kSouth, 1}}), h.plays({{ev::key, kSouth, 0}});
+        t.hold(silent(), "6.8 [SURFACE-GAMEPAD] a program that wants none is told of none");
+        h.send(Plays{true});
+        for (int i = 0; i < 200 && !h.heard(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        h.plays({{ev::abs, ev::abs_x, 255}});
+        t.hold(silent(), "6.8 [SURFACE-GAMEPAD] nor of one of which nobody pressed a button there");
+        h.plays({{ev::key, kSouth, 1}});
+        const auto pad = t.template until<Pad>([](const Pad&) { return true; });
+        t.hold(pad && pad->there && pad->pad != 0 && pad->name == "a gamepad" && pad->axes.size() == 9, "6.8 [SURFACE-GAMEPAD] a press makes it known, by its name and its axes");
+        if (!pad) return r;
+        std::map<std::uint32_t, std::pair<std::int32_t, std::int32_t>> ranges;
+        for (std::size_t i = 0; i + 2 < pad->axes.size(); i += 3) ranges[pad->axes[i]] = {static_cast<std::int32_t>(pad->axes[i + 1]), static_cast<std::int32_t>(pad->axes[i + 2])};
+        const auto stick = ranges[ev::abs_x], trigger = ranges[ev::abs_z];
+        t.hold(stick.first < 0 && stick.second > 0 && std::abs(stick.first + stick.second) <= 1 && trigger.first == 0, "6.8 [SURFACE-GAMEPAD] a stick rests in the middle of its range at 0, and a trigger at 0 where it begins");
+        const auto first = t.template until<Played>([&](const Played& p) { return p.pad == pad->pad; });
+        t.hold(first && first->surface == 1 && first->act != 0 && has(*first, {ev::key, kSouth, 1}), "5.1, 6.8 [SURFACE-GAMEPAD] the press itself is given, with its act");
+        t.hold(first && has(*first, {ev::abs, ev::abs_x, stick.second}), "6.8 [SURFACE-GAMEPAD] and how each axis stands");
+        h.plays({{ev::abs, ev::abs_z, 255}, {ev::key, kEast, 1}});
+        const auto both = t.template until<Played>([&](const Played& p) { return has(p, {ev::key, kEast, 1}); });
+        t.hold(both && has(*both, {ev::abs, ev::abs_z, trigger.second}) && both->act != 0 && both->act != first->act, "6.8 [SURFACE-GAMEPAD] what happened at one time is told at once");
+        h.send(Shake{pad->pad, 40000, 20000, 60000});
+        t.hold(shakes({40000, 20000, kShakesMost}), "6.9 [SURFACE-SHAKE] it shakes, and for no longer than five seconds");
+        if (h.looks_at(0)) {
+            const auto rest = t.template until<Played>([&](const Played& p) { return p.pad == pad->pad; });
+            t.hold(rest && has(*rest, {ev::key, kSouth, 0}) && has(*rest, {ev::key, kEast, 0}) && has(*rest, {ev::abs, ev::abs_x, 0}) && has(*rest, {ev::abs, ev::abs_z, 0}),
+                   "6.8 [SURFACE-GAMEPAD] where the surface is typed to no longer all is let go");
+            t.hold(shakes({}), "6.9 [SURFACE-SHAKE] and it shakes no more");
+            h.plays({{ev::key, kSouth, 0}}), h.plays({{ev::key, kSouth, 1}});
+            h.looks_at(1);
+            t.hold(t.flags(1, is::typed_to) && silent(), "6.8 [SURFACE-GAMEPAD] what a person plays elsewhere is not told here");
+            h.plays({{ev::key, kSouth, 0}});
+            t.hold(silent(), "6.8 [SURFACE-GAMEPAD] nor that a button is let go that was pressed there");
+        }
+        h.unplugs();
+        const auto gone = t.template until<Pad>([&](const Pad& p) { return p.pad == pad->pad; });
+        t.hold(gone && !gone->there, "6.8 [SURFACE-GAMEPAD] one that goes is said to be gone");
+    } else r.hold(true, "6.8 [SURFACE-GAMEPAD] not examined: the harness has nobody who plays");
     return r;
 }
 

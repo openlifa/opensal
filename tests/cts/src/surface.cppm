@@ -200,6 +200,14 @@ Report check_windows(H& h) {
     const auto clear = t.canvas(first->wide, first->high, kBlue & 0xffffff);
     t.hold(t.drawn(1, clear) && t.looks(1, 40, 40, kBlue), "3.8 [SURFACE-FRAME] within the provider's border a picture is opaque");
     t.hold(t.drawn(1, green).has_value(), "3.8 [SURFACE-FRAME] and the next is shown as well");
+    if (t.does(part::ahead)) {
+        // The later names what is other than in the earlier, which a person may never have seen.
+        const auto other = t.canvas(first->wide, first->high, kRed);
+        Talk<H>::fill(other, {0, 0, 16, 16}, kBlue);
+        t.frame(1, red);
+        t.hold(t.drawn(1, other, {0, 0, 16, 16}) && t.looks(1, 4, 4, kBlue) && t.looks(1, 40, 40, kRed), "3.10 [SURFACE-AHEAD] a frame ahead takes the place of the one before it, with all that has changed");
+        t.hold(t.drawn(1, green).has_value(), "3.10 [SURFACE-AHEAD] and after it they follow one another as before");
+    }
 
     // A person makes it larger.
     if (h.resizes(1, first->wide + 80, first->high + 40)) {

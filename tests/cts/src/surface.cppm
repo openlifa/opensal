@@ -208,6 +208,14 @@ Report check_windows(H& h) {
         t.hold(t.drawn(1, other, {0, 0, 16, 16}) && t.looks(1, 4, 4, kBlue) && t.looks(1, 40, 40, kRed), "3.10 [SURFACE-AHEAD] a frame ahead takes the place of the one before it, with all that has changed");
         t.hold(t.drawn(1, green).has_value(), "3.10 [SURFACE-AHEAD] and after it they follow one another as before");
     }
+    if (t.does(part::returns)) {
+        const auto again = t.canvas(first->wide, first->high, kRed);
+        const bool answered = t.drawn(1, again).has_value();
+        Talk<H>::fill(again, {0, 0, static_cast<std::int32_t>(first->wide), static_cast<std::int32_t>(first->high)}, kBlue);
+        t.hold(answered && t.looks(1, 4, 4, kRed) && t.looks(1, 40, 40, kRed), "3.11 [SURFACE-RETURNS] what is drawn in a memory after its `shown` is not seen before it is a frame");
+        t.hold(t.drawn(1, again) && t.looks(1, 4, 4, kBlue), "3.11 [SURFACE-RETURNS] and is once it is one");
+        t.hold(t.drawn(1, green).has_value(), "3.11 [SURFACE-RETURNS] another memory follows as well");
+    }
 
     // A person makes it larger.
     if (h.resizes(1, first->wide + 80, first->high + 40)) {

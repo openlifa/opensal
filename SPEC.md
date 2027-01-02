@@ -52,6 +52,8 @@ What `hello` said holds for the whole conversation, also where the program is sh
 | `pick` | a person chooses files for the program to read, and it has those alone (8.7) |
 | `save` | and a directory, or a name to save under (8.8); only with `pick` |
 | `subject` | whoever may read what the program means, and not how it looks, is brought to it (§13) |
+| `ahead` | one more frame of a surface before the last one was shown (3.10) |
+| `returns` | a picture's memory is the program's again with its own `shown` (3.11) |
 | `far` | over a stream: frames under way, what moved, files (10.3 to 10.5) |
 
 [SURFACE-PARTS]
@@ -97,8 +99,8 @@ will `stay`. One that says neither for five seconds is not answering: the provid
 
 3.8 **Frames.** A picture lies in shared memory: rows of pixels of four bytes, blue, green, red and opacity, colours
 multiplied by it. `frame` says where, for which size, and which rectangles are other than in the frame before, all of it
-where none is named. `shown` says that a person can see it, and when; until then the program draws no other frame of that surface, and
-until a **later** one is shown the memory is not the program's to write. A frame that 3.2 keeps from being shown is answered by `shown`
+where none is named. `shown` says that a person can see it, and when; until then the program draws no other frame of that surface, but for one ahead (3.10), and
+until a **later** one is shown the memory is not the program's to write, but where 3.11 gives it back sooner. A frame that 3.2 keeps from being shown is answered by `shown`
 with the time 0. The opacity counts in what popped up and where the border is the program's (§4); a picture within the
 provider's border is opaque, whatever it says. [SURFACE-FRAME]
 
@@ -117,6 +119,22 @@ told nothing of that but what it may be told at any time, and need not know of i
 - A part that the other place lacks (2.3) is one that nobody uses there: nothing is on the clipboard, nothing is dropped, nobody
   touches. Where there is no input method, `text` is made of the keys.
 - Each gamepad that was told of is gone (6.8); one of the other place is told of as it was here.
+- Where no frame can be drawn ahead there (3.10), one that is waits until the one before it was shown, and its `shown` is the answer to it alone.
+- Where a picture's memory is read for as long as it is shown there (3.11), the provider shows a copy of its own, and gives the program's back as it did.
+  What is seen first may be a picture half drawn, where the program draws in that memory as it comes there; its frame follows.
+
+3.10 **A frame ahead.** A program that moves something draws one frame for each `shown`, and what a person does meanwhile would be seen only after the
+answer to the frame that is under way. Where the part `ahead` is there, the program may draw **one** more frame of a surface while one is not
+answered. It takes the place of that one (openhal §6.26): it says what is other than in the earlier one, whether a person saw that or not, and it
+is shown as soon as that can be. Its `shown` is the answer to both, also with the time 0. `shown` of the earlier one leaves it to be answered. A third
+before either is answered does not fit (2.4). Who draws ahead has a third memory, since each is the program's again only once a later frame was shown, or
+a second where 3.11 holds.
+It is for what a person did: what moves by itself keeps the pace of `shown`. [SURFACE-AHEAD]
+
+3.11 **A memory that is given back.** Where the part `returns` is there, the memory of a frame is the program's again with the `shown` that answers it,
+also with the time 0, and the next picture is drawn in it, no more than what is other (openhal §6.27). What the `shown` of a later frame answers
+(3.10) is given back with that one. The provider has read what it needs before it says so. It may read the memory of the last frame once more where its
+system lost what it had, and takes what is there. Who knows nothing of this part waits for a later frame, as in 3.8. [SURFACE-RETURNS]
 
 ## 4. The border
 
@@ -332,8 +350,8 @@ provider, *U* from the program. Every number of a rectangle is its left, top, wi
 12.1 An implementation of a provider conforms when the suite in `tests/cts` holds: its harness speaks as a program does, and
 does what a person would. The parts that are not stated are not asked about.
 
-12.2 A program conforms when it says nothing of a part that is not there, draws one frame at a time, and leaves a picture's memory
-alone until a later one was shown.
+12.2 A program conforms when it says nothing of a part that is not there, draws one frame at a time and at most one ahead (3.10), and leaves a picture's memory
+alone until a later one was shown, or its own where that gives it back (3.11).
 
 ## 13. The program's subject
 
@@ -362,6 +380,7 @@ who reads mean the same moment.
 
 | Version | What |
 |---|---|
+| 0.8.7 | the part `ahead` (3.10): one more frame before the last one was shown, so that what a person does is seen at once while something moves. The part `returns` (3.11): one memory for a picture in the place of two. No message is new or other than it was |
 | 0.8.6 | the part `gamepad` (6.8, 6.9): what a person does with a gamepad is told to the surface that is typed to. No other message is new or other than it was |
 | 0.8.5 | the parts `pick` and `save` (8.7, 8.8): a person chooses files for a program, which has those and nothing that says where they lie. No other message is new or other than it was |
 | 0.8.3 | the part `far` (10.3 to 10.6), for a program that is shown on another device: frames under way, `shifted`, `file`, and a stream that takes the place of another. Where no stream is, nothing is new |

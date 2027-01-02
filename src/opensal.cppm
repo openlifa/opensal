@@ -17,8 +17,8 @@ inline constexpr std::string_view kVariable = "OPENSAL";
 namespace part {
 inline constexpr std::string_view surface = "surface", popup = "popup", border = "border", picture = "cursor-picture", lock = "lock", grab = "grab", touch = "touch",
                                   pen = "pen", gamepad = "gamepad", text = "text", clipboard = "clipboard", drop = "drop", drag = "drag", pick = "pick", save = "save", subject = "subject",
-                                  far = "far";
-inline constexpr std::array all{surface, popup, border, picture, lock, grab, touch, pen, gamepad, text, clipboard, drop, drag, pick, save, subject, far};
+                                  ahead = "ahead", returns = "returns", far = "far";
+inline constexpr std::array all{surface, popup, border, picture, lock, grab, touch, pen, gamepad, text, clipboard, drop, drag, pick, save, subject, ahead, returns, far};
 }
 
 inline constexpr std::size_t   kMostSurfaces = 64;                            // of one program (§3.1)
